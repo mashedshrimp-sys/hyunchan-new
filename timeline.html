@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>双人时间线 · HyunChan 粉丝站</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header id="site-nav"></header>
+
+<main class="page">
+  <div class="wrap">
+    <div class="page-head">
+      <h1>双人时间线</h1>
+      <p>方灿 × 黄铉辰从队友到「Gangbakz」的编年史 · 由管理员在后台维护，持续更新</p>
+    </div>
+
+    <div class="gallery-err" id="tl-err" style="display:none">云端数据加载失败，请稍后刷新重试。</div>
+    <div id="tl-root"><div class="loading">加载中…</div></div>
+    <p class="gallery-tip">💡 管理员可在「管理后台 → 添加行程活动」中选择类型「纪念节点（时间线）」补充新的节点，保存后此页自动更新。</p>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/data.js"></script>
+<script>
+renderNav('timeline')
+renderFooter()
+
+function renderTimeline(rows) {
+  const list = rows
+    .filter(ev => ev.type === 'milestone')
+    .sort((a, b) => a.start_date < b.start_date ? -1 : 1)
+  const root = $('#tl-root')
+  if (!list.length) {
+    root.innerHTML = '<div class="empty-hint">暂无时间线节点</div>'
+    return
+  }
+  /* 按年份分组 */
+  const groups = {}
+  list.forEach(ev => {
+    const y = ev.start_date.slice(0, 4)
+    ;(groups[y] = groups[y] || []).push(ev)
+  })
+  const years = Object.keys(groups).sort()
+  const c = typeMeta('milestone').color
+
+  root.innerHTML = years.map(y => `
+    <div class="tl-year"><span class="tl-year-badge">${y}</span></div>
+    <div class="tl-list">
+      ${groups[y].map((ev, i) => `
+        <div class="tl-item ${i % 2 === 0 ? 'left' : 'right'}">
+          <div class="tl-dot" style="background:${c}"></div>
+          <div class="tl-card">
+            <div class="tl-date">${fmtRange(ev.start_date, ev.end_date)}</div>
+            <div class="tl-title">${esc(ev.title)}</div>
+            ${ev.location ? `<div class="tl-loc">📍 ${esc(ev.location)}</div>` : ''}
+            ${ev.note ? `<div class="tl-note">${esc(ev.note)}</div>` : ''}
+          </div>
+        </div>`).join('')}
+    </div>`).join('')
+}
+
+;(async () => {
+  try {
+    const rows = await fetchCloudEvents()
+    $('#tl-err').style.display = 'none'
+    renderTimeline(rows)
+  } catch (e) {
+    $('#tl-err').style.display = 'block'
+    $('#tl-root').innerHTML = ''
+  }
+})()
+</script>
+</body>
+</html>

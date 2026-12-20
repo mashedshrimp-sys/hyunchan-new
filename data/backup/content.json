@@ -1,0 +1,38 @@
+[
+  {
+    "ckey": "avatar_bangchan",
+    "value": "assets/img/avatars/avatar_bangchan.jpg"
+  },
+  {
+    "ckey": "avatar_hyunjin",
+    "value": "assets/img/avatars/avatar_hyunjin.jpg"
+  },
+  {
+    "ckey": "bio_bangchan",
+    "value": ""
+  },
+  {
+    "ckey": "bio_hyunjin",
+    "value": ""
+  },
+  {
+    "ckey": "home_hint",
+    "value": ""
+  },
+  {
+    "ckey": "home_lead",
+    "value": ""
+  },
+  {
+    "ckey": "profile_intro",
+    "value": ""
+  },
+  {
+    "ckey": "skzoo_bangchan",
+    "value": "assets/img/avatars/skzoo_bangchan.jpg"
+  },
+  {
+    "ckey": "skzoo_hyunjin",
+    "value": "assets/img/avatars/skzoo_hyunjin.jpg"
+  }
+]

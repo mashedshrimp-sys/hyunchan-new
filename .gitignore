@@ -1,0 +1,13 @@
+# 临时/验证文件
+_verify.py
+_export_workbuddy.py
+*.pyc
+__pycache__/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 本地环境（Supabase 配置在 config.js，anon key 可公开，无需忽略）
+.env
+*.local

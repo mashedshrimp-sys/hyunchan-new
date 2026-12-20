@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>管理后台 · HyunChan 粉丝站</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header id="site-nav"></header>
+
+<main class="page">
+  <div class="wrap">
+    <!-- 登录视图 -->
+    <div id="login-view" class="card admin-login" style="display:none">
+      <h2>管理员登录</h2>
+      <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:18px">通过邮箱验证码登录。本站第一位登录的用户将自动成为管理员；此后其他账号无法进入后台。</p>
+      <form id="otp-form">
+        <div class="field">
+          <label>邮箱地址</label>
+          <input type="email" id="otp-email" placeholder="you@example.com" required autocomplete="email">
+        </div>
+        <div class="field" id="code-field" style="display:none">
+          <label>验证码（6 位）</label>
+          <input type="text" id="otp-code" placeholder="输入邮件中的验证码" maxlength="8" inputmode="numeric">
+        </div>
+        <div class="form-err" id="login-err"></div>
+        <div style="display:flex;gap:10px;margin-top:6px">
+          <button type="button" class="btn" id="btn-send-code">发送验证码</button>
+          <button type="submit" class="btn primary" id="btn-verify" style="display:none">登录 / 注册</button>
+        </div>
+      </form>
+      <p class="login-tip">登录失败或收不到验证码？请在 WorkBuddy 云服务面板确认「邮箱登录」已开启。</p>
+    </div>
+
+    <!-- 非管理员提示 -->
+    <div id="deny-view" class="card admin-login" style="display:none">
+      <h2>无权访问</h2>
+      <p style="color:var(--text-dim);font-size:14px;margin:10px 0 18px">本站已设置管理员，当前账号不是管理员。如需更换管理员，请联系原管理员或清空 settings 表数据。</p>
+      <button class="btn" id="btn-deny-logout">退出登录</button>
+    </div>
+
+    <!-- 管理后台 -->
+    <div id="admin-view" style="display:none">
+      <div class="admin-head">
+        <div class="page-head" style="margin:0">
+          <h1>管理后台</h1>
+        </div>
+        <div class="who">当前管理员：<b id="admin-email"></b> <button class="btn small" id="btn-logout" style="margin-left:12px">退出登录</button></div>
+      </div>
+
+      <div class="admin-grid">
+        <!-- 主页 & 简介页文案 -->
+        <div class="card">
+          <h2>✏️ 文案管理</h2>
+          <div class="field">
+            <label>主页 · 介绍文字</label>
+            <textarea id="ct-home_lead" rows="3" placeholder="留空则使用默认文案"></textarea>
+          </div>
+          <div class="field">
+            <label>主页 · 双人照下方提示语</label>
+            <input type="text" id="ct-home_hint" placeholder="留空则使用默认文案">
+          </div>
+          <div class="field">
+            <label>人物简介页 · 页首介绍</label>
+            <input type="text" id="ct-profile_intro" placeholder="留空则使用默认文案">
+          </div>
+          <div class="field">
+            <label>方灿 · 简介文案（可换行）</label>
+            <textarea id="ct-bio_bangchan" rows="3" placeholder="展示在方灿资料页顶部，留空则不显示"></textarea>
+          </div>
+          <div class="field">
+            <label>黄铉辰 · 简介文案（可换行）</label>
+            <textarea id="ct-bio_hyunjin" rows="3" placeholder="展示在黄铉辰资料页顶部，留空则不显示"></textarea>
+          </div>
+          <button class="btn primary" id="btn-save-copy">保存文案</button>
+          <div class="form-err" id="copy-err"></div>
+        </div>
+
+        <!-- 头像管理 -->
+        <div class="card">
+          <h2>🖼 头像管理</h2>
+          <div class="avatar-admin-grid">
+            <div class="avatar-admin-item">
+              <div class="aa-preview" id="av-prev-avatar_bangchan">🐺</div>
+              <b>方灿 · 人物头像</b>
+              <button class="btn small" data-avatar-key="avatar_bangchan">上传图片</button>
+            </div>
+            <div class="avatar-admin-item">
+              <div class="aa-preview" id="av-prev-avatar_hyunjin">🥟</div>
+              <b>黄铉辰 · 人物头像</b>
+              <button class="btn small" data-avatar-key="avatar_hyunjin">上传图片</button>
+            </div>
+            <div class="avatar-admin-item">
+              <div class="aa-preview" id="av-prev-skzoo_bangchan">🐺</div>
+              <b>Wolf Chan · SKZOO 形象</b>
+              <button class="btn small" data-avatar-key="skzoo_bangchan">上传图片</button>
+            </div>
+            <div class="avatar-admin-item">
+              <div class="aa-preview" id="av-prev-skzoo_hyunjin">🥟</div>
+              <b>Jiniret · SKZOO 形象</b>
+              <button class="btn small" data-avatar-key="skzoo_hyunjin">上传图片</button>
+            </div>
+          </div>
+          <p style="color:var(--text-dim);font-size:12.5px;margin-top:10px">上传后自动压缩为 512px 并立即生效；不设置则使用默认 emoji 头像。点击图片可恢复默认。</p>
+          <input type="file" id="avatar-file-input" accept="image/jpeg,image/png,image/webp" hidden>
+          <div class="form-err" id="avatar-err"></div>
+        </div>
+
+        <!-- 合作曲视频管理 -->
+        <div class="card" style="grid-column:1/-1">
+          <h2>🎬 视听库视频管理</h2>
+          <div class="video-form" id="video-form">
+            <input type="hidden" id="vf-id">
+            <div class="form-row">
+              <div class="field">
+                <label>所属板块</label>
+                <select id="vf-tab">
+                  <option value="redlights">官方物料 · ① 강박 Red Lights</option>
+                  <option value="escape">官方物料 · ② ESCAPE</option>
+                  <option value="cinema">官方物料 · ③ Cinema 舞台</option>
+                  <option value="more">官方物料 · ④ 更多双人舞台</option>
+                  <option value="stage">官方物料 · 直拍 / 舞台（已收录）</option>
+                  <option value="show-pair">官方物料 · 综艺（二人综艺）</option>
+                  <option value="show-racha">官方物料 · 综艺（Racha Log）</option>
+                  <option value="shorts">官方物料 · 合拍短视频</option>
+                  <option value="fanmade">二创（已收录）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>排序（数字越小越靠前）</label>
+                <input type="number" id="vf-sort" value="0">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label>播放平台</label>
+                <select id="vf-platform">
+                  <option value="bilibili">哔哩哔哩（BV 号）</option>
+                  <option value="youtube">YouTube（视频 ID）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>B 站 BV 号（平台为哔哩哔哩时必填）</label>
+                <input type="text" id="vf-bvid" placeholder="例如 BV1AioyYjE6V">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label>视频标题</label>
+                <input type="text" id="vf-title" placeholder="例如：강박 (Red Lights)">
+              </div>
+              <div class="field">
+                <label>角标（如 官方 MV · 破亿）</label>
+                <input type="text" id="vf-badge" placeholder="可选">
+              </div>
+            </div>
+            <div class="field">
+              <label>副标题（完整视频名）</label>
+              <input type="text" id="vf-sub" placeholder="可选">
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label>YouTube 视频 ID（平台为 YouTube 时必填）</label>
+                <input type="text" id="vf-youtube_id" placeholder="例如 k8Y6ZTjmCXs">
+              </div>
+              <div class="field">
+                <label>附加 YouTube 视频 ID（可选）</label>
+                <input type="text" id="vf-extra_id" placeholder="同页第二个视频">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label>附加视频标题</label>
+                <input type="text" id="vf-extra_title" placeholder="可选">
+              </div>
+              <div class="field">
+                <label>日期说明</label>
+                <input type="text" id="vf-date_line" placeholder="例如：2021年9月13日发布">
+              </div>
+            </div>
+            <div class="field">
+              <label>数据说明（播放量等）</label>
+              <input type="text" id="vf-stats" placeholder="可选">
+            </div>
+            <div class="field">
+              <label>视频简介（每段一行）</label>
+              <textarea id="vf-description" rows="4" placeholder="每行一个段落"></textarea>
+            </div>
+            <div class="field">
+              <label>视频封面（不设置则自动取平台缩略图，B 站封面仅在检索收录时自动带入）</label>
+              <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+                <button type="button" class="btn small" id="btn-vf-cover">上传封面</button>
+                <div class="vf-cover-preview" id="vf-cover-preview" style="display:none"><img id="vf-cover-img" src="" alt="封面预览"></div>
+                <button type="button" class="btn small" id="btn-vf-cover-clear" style="display:none">清除封面</button>
+              </div>
+              <input type="file" id="vf-cover-input" accept="image/jpeg,image/png,image/webp" hidden>
+            </div>
+            <div style="display:flex;gap:10px">
+              <button type="button" class="btn primary" id="btn-save-video">保存视频</button>
+              <button type="button" class="btn" id="btn-reset-video">清空表单</button>
+            </div>
+            <div class="form-err" id="video-err"></div>
+          </div>
+          <div class="manage-list" id="video-manage-list" style="margin-top:18px"><div class="empty-hint">加载中…</div></div>
+        </div>
+
+        <!-- 照片上传（标签制） -->
+        <div class="card">
+          <h2>📸 上传双人合照</h2>
+          <div class="file-drop" id="file-drop">
+            点击选择图片（JPG / PNG / WebP，≤ 8MB）<br>
+            <small>上传前会自动压缩，单张建议不超过 8MB</small>
+            <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" hidden>
+          </div>
+          <div class="photo-upload-preview" id="upload-preview">
+            <img id="upload-preview-img" src="" alt="预览">
+          </div>
+          <div class="field">
+            <label>人物标签（决定「人物姓名」筛选）</label>
+            <div class="tag-checks">
+              <label><input type="checkbox" id="tag-bc" checked> 方灿</label>
+              <label><input type="checkbox" id="tag-hj" checked> 黄铉辰</label>
+              <label><input type="checkbox" id="tag-both"> 记为双人同框</label>
+            </div>
+          </div>
+          <div class="field">
+            <label>活动标签（决定「所属活动名称」筛选，多个用逗号分隔）</label>
+            <input type="text" id="ph-event" list="event-suggestions" placeholder="例如：巡演，年末舞台">
+            <datalist id="event-suggestions"></datalist>
+          </div>
+          <button class="btn primary" id="btn-upload" disabled>上传到云端图库</button>
+          <div class="form-err" id="upload-err"></div>
+        </div>
+
+        <!-- 云端照片管理 -->
+        <div class="card">
+          <h2>🗂 云端照片管理</h2>
+          <div class="manage-list" id="photo-manage-list"><div class="empty-hint">暂无云端照片</div></div>
+        </div>
+
+        <!-- 行程添加 -->
+        <div class="card">
+          <h2>📅 添加行程活动</h2>
+          <div class="form-row">
+            <div class="field">
+              <label>归属</label>
+              <select id="ev-member">
+                <option value="group">Stray Kids（团体）</option>
+                <option value="bangchan">方灿（个人）</option>
+                <option value="hyunjin">黄铉辰（个人）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>活动类型（决定日历颜色）</label>
+              <select id="ev-type">
+                <option value="concert">演唱会</option>
+                <option value="fanmeeting">粉丝见面会</option>
+                <option value="popup">线下快闪</option>
+                <option value="endorsement">代言/品牌</option>
+                <option value="tv">放送/年末舞台</option>
+                <option value="release">发行</option>
+                <option value="milestone">纪念节点（时间线）</option>
+                <option value="other">其他</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>活动名称</label>
+            <input type="text" id="ev-title" placeholder="例如：RUN IT 世界巡演 首尔站">
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label>开始日期</label>
+              <input type="date" id="ev-start">
+            </div>
+            <div class="field">
+              <label>结束日期（可选）</label>
+              <input type="date" id="ev-end">
+            </div>
+          </div>
+          <div class="field">
+            <label>地点（可选）</label>
+            <input type="text" id="ev-location" placeholder="例如：首尔 高尺天空巨蛋">
+          </div>
+          <div class="field">
+            <label>备注（可选，如「待官宣」）</label>
+            <input type="text" id="ev-note" placeholder="例如：以官方公告为准">
+          </div>
+          <button class="btn primary" id="btn-add-event">添加行程</button>
+          <div class="form-err" id="event-err"></div>
+        </div>
+
+        <!-- 行程管理 -->
+        <div class="card">
+          <h2>🗓 行程管理（云端数据）</h2>
+          <div style="overflow-x:auto">
+            <table class="event-table">
+              <thead><tr><th>日期</th><th>活动</th><th>归属</th><th>类型</th><th></th></tr></thead>
+              <tbody id="event-manage-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/data.js"></script>
+<script>
+renderNav('')
+renderFooter()
+
+let cloud = null
+let pendingOtp = null
+let session = null
+let isAdmin = false
+let pendingImage = null   // 压缩后的 dataURL
+let cloudEventsCache = []
+let contentCache = {}     // ckey → value
+let videoCoverPending = '' // 视频封面 dataURL
+const COPY_KEYS = ['home_lead', 'home_hint', 'profile_intro', 'bio_bangchan', 'bio_hyunjin']
+const AVATAR_KEYS = ['avatar_bangchan', 'avatar_hyunjin', 'skzoo_bangchan', 'skzoo_hyunjin']
+
+/* ================= 登录（邮箱验证码） ================= */
+const $lv = $('#login-view')
+const $dv = $('#deny-view')
+const $av = $('#admin-view')
+
+function show(view) {
+  $lv.style.display = view === 'login' ? 'block' : 'none'
+  $dv.style.display = view === 'deny' ? 'block' : 'none'
+  $av.style.display = view === 'admin' ? 'block' : 'none'
+}
+
+$('#btn-send-code').addEventListener('click', async () => {
+  const email = $('#otp-email').value.trim()
+  const err = $('#login-err')
+  err.textContent = ''
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = '请输入正确的邮箱地址'; return }
+  const btn = $('#btn-send-code')
+  btn.disabled = true; btn.textContent = '发送中…'
+  try {
+    const sent = await cloud.auth.sendOtp({ email })
+    if (sent.error) throw new Error(sent.error.message || '验证码发送失败')
+    pendingOtp = { email, ...sent.data }
+    $('#code-field').style.display = 'block'
+    $('#btn-verify').style.display = 'inline-flex'
+    toast('验证码已发送，请查收邮件', 'ok')
+    let n = 60
+    btn.textContent = `${n}s 后可重发`
+    const timer = setInterval(() => {
+      n--
+      if (n <= 0) { clearInterval(timer); btn.disabled = false; btn.textContent = '重新发送验证码' }
+      else btn.textContent = `${n}s 后可重发`
+    }, 1000)
+  } catch (e) {
+    err.textContent = e.message || '发送失败，请稍后重试'
+    btn.disabled = false; btn.textContent = '发送验证码'
+  }
+})
+
+$('#otp-form').addEventListener('submit', async e => {
+  e.preventDefault()
+  const err = $('#login-err')
+  err.textContent = ''
+  const email = $('#otp-email').value.trim()
+  const code = $('#otp-code').value.trim()
+  if (!pendingOtp || pendingOtp.email !== email) { err.textContent = '请先获取当前邮箱的验证码'; return }
+  if (!code) { err.textContent = '请输入验证码'; return }
+  const btn = $('#btn-verify')
+  btn.disabled = true; btn.textContent = '验证中…'
+  try {
+    const done = await cloud.auth.verifyOtp({
+      email: pendingOtp.email,
+      verificationId: pendingOtp.verificationId,
+      isExistingUser: pendingOtp.isExistingUser,
+      token: code,
+    })
+    if (done.error) throw new Error(done.error.message || '验证码校验失败')
+    pendingOtp = null
+    session = done.data
+    await enterAdmin()
+  } catch (e2) {
+    err.textContent = e2.message || '登录失败'
+  } finally {
+    btn.disabled = false; btn.textContent = '登录 / 注册'
+  }
+})
+
+$('#btn-logout').addEventListener('click', doLogout)
+$('#btn-deny-logout').addEventListener('click', doLogout)
+async function doLogout() {
+  try { await cloud.auth.signOut() } catch (e) { /* 忽略 */ }
+  session = null; isAdmin = false
+  show('login')
+}
+
+/* ================= 管理员判定 ================= */
+async function enterAdmin() {
+  try {
+    const { data: rows, error } = await cloud.database.from('settings').select('admin_uid').limit(1)
+    if (error) throw error
+    if (!rows || rows.length === 0) {
+      const ins = await cloud.database.from('settings').insert({ admin_uid: session.user.id }).select()
+      if (ins.error) {
+        const again = await cloud.database.from('settings').select('admin_uid').limit(1)
+        isAdmin = !!(again.data && again.data[0] && again.data[0].admin_uid === session.user.id)
+      } else {
+        isAdmin = true
+        toast('你已成为本站管理员', 'ok')
+      }
+    } else {
+      isAdmin = rows[0].admin_uid === session.user.id
+    }
+  } catch (e) {
+    toast('管理员校验失败：' + (e.message || ''), 'err')
+    show('deny')
+    return
+  }
+  if (!isAdmin) { show('deny'); return }
+  $('#admin-email').textContent = session.user.email || session.user.name || '（当前账号）'
+  show('admin')
+  await Promise.all([loadPhotoManage(), loadEventManage(), loadContentManage(), loadVideoManage()])
+}
+
+/* ================= content 表读写 ================= */
+async function saveContent(key, value) {
+  const sel = await cloud.database.from('content').select('id').eq('ckey', key)
+  if (sel.error) throw sel.error
+  if (sel.data && sel.data.length) {
+    const up = await cloud.database.from('content').update({ value }).eq('ckey', key)
+    if (up.error) throw up.error
+  } else {
+    const ins = await cloud.database.from('content').insert({ ckey: key, value })
+    if (ins.error) throw ins.error
+  }
+  contentCache[key] = value
+}
+
+async function loadContentManage() {
+  try { contentCache = await fetchCloudContent() } catch (e) { toast('文案加载失败', 'err'); contentCache = {} }
+  COPY_KEYS.forEach(k => { $('#ct-' + k).value = contentCache[k] || '' })
+  AVATAR_KEYS.forEach(k => renderAvatarPreview(k))
+}
+
+$('#btn-save-copy').addEventListener('click', async () => {
+  const btn = $('#btn-save-copy')
+  const err = $('#copy-err')
+  err.textContent = ''
+  btn.disabled = true; btn.textContent = '保存中…'
+  try {
+    for (const k of COPY_KEYS) await saveContent(k, $('#ct-' + k).value.trim())
+    toast('文案已保存，前台页面刷新后生效', 'ok')
+  } catch (e) {
+    err.textContent = '保存失败：' + (e.message || '')
+  } finally {
+    btn.disabled = false; btn.textContent = '保存文案'
+  }
+})
+
+/* ================= 头像管理 ================= */
+function renderAvatarPreview(key) {
+  const box = $('#av-prev-' + key)
+  const src = contentCache[key]
+  if (src) box.innerHTML = `<img src="${src}" alt="头像预览">`
+  else box.textContent = ({ avatar_bangchan: '🐺', avatar_hyunjin: '🥟', skzoo_bangchan: '🐺', skzoo_hyunjin: '🥟' })[key]
+}
+
+let avatarTargetKey = null
+$$('[data-avatar-key]').forEach(btn => btn.addEventListener('click', () => {
+  avatarTargetKey = btn.dataset.avatarKey
+  $('#avatar-err').textContent = ''
+  $('#avatar-file-input').click()
+}))
+/* 点击预览图 = 恢复默认 */
+AVATAR_KEYS.forEach(k => $('#av-prev-' + k).addEventListener('click', async () => {
+  if (!contentCache[k]) return
+  if (!confirm('恢复为默认 emoji 头像？')) return
+  try {
+    await saveContent(k, '')
+    renderAvatarPreview(k)
+    toast('已恢复默认头像', 'ok')
+  } catch (e) { $('#avatar-err').textContent = '操作失败：' + (e.message || '') }
+}))
+
+$('#avatar-file-input').addEventListener('change', async e => {
+  const file = e.target.files[0]
+  e.target.value = ''
+  if (!file || !avatarTargetKey) return
+  try {
+    const dataUrl = await compressImage(file, 512, 400 * 1024)
+    await saveContent(avatarTargetKey, dataUrl)
+    renderAvatarPreview(avatarTargetKey)
+    toast('头像已更新', 'ok')
+  } catch (err) {
+    $('#avatar-err').textContent = '上传失败：' + (err.message || '')
+  }
+})
+
+/* ================= 视听库视频管理 ================= */
+const TAB_LABELS = {
+  redlights: '合作曲 · ① 강박 Red Lights', escape: '合作曲 · ② ESCAPE',
+  cinema: '合作曲 · ③ Cinema 舞台', more: '合作曲 · ④ 更多双人舞台',
+  stage: '直拍 / 舞台（收录）', 'show-pair': '综艺 · 二人综艺', 'show-racha': '综艺 · Racha Log', shorts: '合拍短视频', fanmade: '二创（收录）',
+}
+
+$('#btn-vf-cover').addEventListener('click', () => $('#vf-cover-input').click())
+$('#vf-cover-input').addEventListener('change', async e => {
+  const file = e.target.files[0]
+  e.target.value = ''
+  if (!file) return
+  try {
+    videoCoverPending = await compressImage(file, 960, 700 * 1024)
+    $('#vf-cover-img').src = videoCoverPending
+    $('#vf-cover-preview').style.display = 'block'
+    $('#btn-vf-cover-clear').style.display = 'inline-flex'
+  } catch (err) {
+    $('#video-err').textContent = '封面上传失败：' + (err.message || '')
+  }
+})
+$('#btn-vf-cover-clear').addEventListener('click', () => {
+  videoCoverPending = ''
+  $('#vf-cover-img').src = ''
+  $('#vf-cover-preview').style.display = 'none'
+  $('#btn-vf-cover-clear').style.display = 'none'
+})
+
+function resetVideoForm() {
+  $('#vf-id').value = ''
+  $('#vf-tab').value = 'redlights'
+  $('#vf-sort').value = 0
+  $('#vf-platform').value = 'bilibili'
+  $('#vf-bvid').value = ''
+  $('#vf-title').value = ''; $('#vf-badge').value = ''; $('#vf-sub').value = ''
+  $('#vf-youtube_id').value = ''; $('#vf-extra_id').value = ''; $('#vf-extra_title').value = ''
+  $('#vf-date_line').value = ''; $('#vf-stats').value = ''; $('#vf-description').value = ''
+  videoCoverPending = ''
+  $('#vf-cover-img').src = ''
+  $('#vf-cover-preview').style.display = 'none'
+  $('#btn-vf-cover-clear').style.display = 'none'
+  $('#video-err').textContent = ''
+}
+$('#btn-reset-video').addEventListener('click', resetVideoForm)
+
+$('#btn-save-video').addEventListener('click', async () => {
+  const err = $('#video-err')
+  err.textContent = ''
+  const id = $('#vf-id').value
+  const title = $('#vf-title').value.trim()
+  const platform = $('#vf-platform').value
+  const bvid = $('#vf-bvid').value.trim()
+  const youtubeId = $('#vf-youtube_id').value.trim()
+  if (!title) { err.textContent = '请填写视频标题'; return }
+  if (platform === 'bilibili' && !/^BV[0-9A-Za-z]{10}$/.test(bvid)) { err.textContent = 'B 站 BV 号格式不正确（例如 BV1AioyYjE6V）'; return }
+  if (platform === 'youtube' && !/^[A-Za-z0-9_-]{6,20}$/.test(youtubeId)) { err.textContent = 'YouTube 视频 ID 格式不正确（如 k8Y6ZTjmCXs）'; return }
+  const payload = {
+    tab: $('#vf-tab').value,
+    sort: parseInt($('#vf-sort').value || '0', 10) || 0,
+    platform,
+    bvid: platform === 'bilibili' ? bvid : '',
+    title,
+    badge: $('#vf-badge').value.trim(),
+    sub: $('#vf-sub').value.trim(),
+    youtube_id: platform === 'youtube' ? youtubeId : '',
+    extra_id: $('#vf-extra_id').value.trim(),
+    extra_title: $('#vf-extra_title').value.trim(),
+    date_line: $('#vf-date_line').value.trim(),
+    stats: $('#vf-stats').value.trim(),
+    description: $('#vf-description').value,
+    cover: videoCoverPending,
+    owner_name: session.user.name || null,
+  }
+  const btn = $('#btn-save-video')
+  btn.disabled = true; btn.textContent = '保存中…'
+  try {
+    if (id) {
+      if (!videoCoverPending) delete payload.cover   // 未换封面则保留原值
+      const up = await cloud.database.from('videos').update(payload).eq('id', id).select()
+      if (up.error) throw up.error
+      if (!up.data || !up.data.length) throw new Error('记录不存在或无权限')
+      toast('视频已更新', 'ok')
+    } else {
+      const ins = await cloud.database.from('videos').insert(payload).select()
+      if (ins.error) throw ins.error
+      toast('视频已添加', 'ok')
+    }
+    resetVideoForm()
+    await loadVideoManage()
+  } catch (e) {
+    err.textContent = '保存失败：' + (e.message || '')
+  } finally {
+    btn.disabled = false; btn.textContent = '保存视频'
+  }
+})
+
+async function loadVideoManage() {
+  let rows = []
+  try { rows = await fetchCloudVideos() } catch (e) { toast('视频列表加载失败', 'err') }
+  const box = $('#video-manage-list')
+  if (!rows.length) { box.innerHTML = '<div class="empty-hint">暂无云端视频</div>'; return }
+  box.innerHTML = rows.map(v => `
+    <div class="manage-item">
+      <img class="thumb" src="${esc(v.cover || (v.youtube_id ? `https://i.ytimg.com/vi/${v.youtube_id}/default.jpg` : ''))}" alt="" onerror="this.style.visibility='hidden'">
+      <div class="mi-body">
+        <div class="mi-title">${esc(v.title)}</div>
+        <div class="mi-sub">${esc(TAB_LABELS[v.tab] || v.tab)} ｜ ${v.platform === 'bilibili' ? 'B站 ' + esc(v.bvid || '待补BV') : 'YouTube'} ｜ 排序 ${v.sort}${v.badge ? ' ｜ ' + esc(v.badge) : ''}</div>
+      </div>
+      <div class="mi-actions">
+        <button class="btn small" onclick="editVideo(${v.id})">编辑</button>
+        <button class="btn small danger" onclick="deleteVideo(${v.id})">删除</button>
+      </div>
+    </div>`).join('')
+  window._videoRows = rows
+}
+
+window.editVideo = (id) => {
+  const v = (window._videoRows || []).find(r => r.id === id)
+  if (!v) return
+  $('#vf-id').value = v.id
+  $('#vf-tab').value = v.tab
+  $('#vf-sort').value = v.sort
+  $('#vf-platform').value = v.platform || 'youtube'
+  $('#vf-bvid').value = v.bvid || ''
+  $('#vf-title').value = v.title
+  $('#vf-badge').value = v.badge || ''
+  $('#vf-sub').value = v.sub || ''
+  $('#vf-youtube_id').value = v.youtube_id
+  $('#vf-extra_id').value = v.extra_id || ''
+  $('#vf-extra_title').value = v.extra_title || ''
+  $('#vf-date_line').value = v.date_line || ''
+  $('#vf-stats').value = v.stats || ''
+  $('#vf-description').value = v.description || ''
+  videoCoverPending = ''
+  if (v.cover) {
+    $('#vf-cover-img').src = v.cover
+    $('#vf-cover-preview').style.display = 'block'
+    $('#btn-vf-cover-clear').style.display = 'inline-flex'
+  } else {
+    $('#vf-cover-preview').style.display = 'none'
+    $('#btn-vf-cover-clear').style.display = 'none'
+  }
+  $('#video-form').scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+window.deleteVideo = async (id) => {
+  if (!confirm('确定删除该视频？删除后不可恢复。')) return
+  const { data, error } = await cloud.database.from('videos').delete().eq('id', id).select()
+  if (error) { toast('删除失败：' + error.message, 'err'); return }
+  if (!data || !data.length) { toast('删除失败：记录不存在或无权限', 'err'); return }
+  toast('已删除', 'ok')
+  loadVideoManage()
+}
+
+/* ================= 照片上传（标签制） ================= */
+$('#file-drop').addEventListener('click', () => $('#file-input').click())
+$('#file-input').addEventListener('change', async e => {
+  const file = e.target.files[0]
+  if (!file) return
+  $('#upload-err').textContent = ''
+  const okTypes = ['image/jpeg', 'image/png', 'image/webp']
+  if (!okTypes.includes(file.type)) { $('#upload-err').textContent = '仅支持 JPG / PNG / WebP 图片'; return }
+  if (file.size > 8 * 1024 * 1024) { $('#upload-err').textContent = '图片不能超过 8MB'; return }
+  try {
+    pendingImage = await compressImage(file, 1280, 900 * 1024)
+    $('#upload-preview-img').src = pendingImage
+    $('#upload-preview').classList.add('show')
+    $('#btn-upload').disabled = false
+  } catch (err) {
+    $('#upload-err').textContent = '图片读取失败：' + err.message
+  }
+})
+
+function compressImage(file, maxDim, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      let { width: w, height: h } = img
+      if (Math.max(w, h) > maxDim) {
+        const r = maxDim / Math.max(w, h)
+        w = Math.round(w * r); h = Math.round(h * r)
+      }
+      const canvas = document.createElement('canvas')
+      canvas.width = w; canvas.height = h
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h)
+      URL.revokeObjectURL(url)
+      let q = 0.82, dataUrl = canvas.toDataURL('image/jpeg', q)
+      while (dataUrl.length > maxBytes && q > 0.4) {
+        q -= 0.1
+        dataUrl = canvas.toDataURL('image/jpeg', q)
+      }
+      if (dataUrl.length > maxBytes * 1.8) { reject(new Error('压缩后仍过大，请换一张更小的图片')); return }
+      resolve(dataUrl)
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('无法解析该图片文件')) }
+    img.src = url
+  })
+}
+
+/* 组装标签：人物 checkbox → 规范 key，活动输入 → 中文标签 */
+function buildPhotoTags() {
+  const tags = []
+  const bc = $('#tag-bc').checked, hj = $('#tag-hj').checked
+  if ($('#tag-both').checked) tags.push('both')
+  else {
+    if (bc) tags.push('bangchan')
+    if (hj) tags.push('hyunjin')
+  }
+  const events = $('#ph-event').value.split(/[,，]/).map(s => s.trim()).filter(Boolean)
+  return { tags: [...tags, ...events], events }
+}
+
+$('#btn-upload').addEventListener('click', async () => {
+  if (!pendingImage) return
+  const btn = $('#btn-upload')
+  btn.disabled = true; btn.textContent = '上传中…'
+  try {
+    const { tags, events } = buildPhotoTags()
+    const { error } = await cloud.database.from('photos').insert({
+      members: tags.includes('both') ? 'both' : (tags.includes('bangchan') ? 'bangchan' : 'hyunjin'),
+      event_name: events[0] || '未分类',
+      tags: tags.join(','),
+      title: '双人合照',
+      image: pendingImage,
+      owner_name: session.user.name || null,
+    }).select()
+    if (error) throw error
+    toast('上传成功，已同步到合照页', 'ok')
+    pendingImage = null
+    $('#file-input').value = ''
+    $('#upload-preview').classList.remove('show')
+    $('#ph-event').value = ''
+    btn.disabled = true
+    await loadPhotoManage()
+  } catch (e) {
+    toast('上传失败：' + (e.message || ''), 'err')
+  } finally {
+    btn.disabled = false; btn.textContent = '上传到云端图库'
+  }
+})
+
+async function loadPhotoManage() {
+  let rows = []
+  try { rows = await fetchCloudPhotos() } catch (e) { toast('照片列表加载失败', 'err') }
+  const box = $('#photo-manage-list')
+  if (!rows.length) { box.innerHTML = '<div class="empty-hint">暂无云端照片</div>'; return }
+  box.innerHTML = rows.map(p => `
+    <div class="manage-item">
+      <img class="thumb" src="${p.image}" alt="">
+      <div class="mi-body">
+        <div class="mi-tags">${photoTags(p).map(t => `<span class="tag-chip">${esc(tagZh(t))}</span>`).join('') || '<span class="mi-sub">未打标签</span>'}</div>
+      </div>
+      <div class="mi-actions">
+        <button class="btn small" onclick="editPhotoTags(${p.id})">编辑标签</button>
+        <button class="btn small danger" onclick="deletePhoto(${p.id})">删除</button>
+      </div>
+    </div>`).join('')
+  window._photoRows = rows
+}
+
+function tagZh(t) {
+  return ({ bangchan: '方灿', hyunjin: '黄铉辰', both: '双人同框' })[t] || t
+}
+
+window.editPhotoTags = async (id) => {
+  const p = (window._photoRows || []).find(r => r.id === id)
+  if (!p) return
+  const cur = photoTags(p).join(', ')
+  const input = prompt('编辑标签（人物用 方灿/黄铉辰/双人同框，活动名称直接写，多个用逗号分隔）：', cur)
+  if (input === null) return
+  const tags = input.split(/[,，]/).map(s => s.trim()).filter(Boolean)
+  const zh2key = { '方灿': 'bangchan', '黄铉辰': 'hyunjin', '双人同框': 'both' }
+  const keys = tags.map(t => zh2key[t] || t)
+  const { data, error } = await cloud.database.from('photos').update({
+    tags: keys.join(','),
+    members: keys.includes('both') ? 'both' : (keys.includes('bangchan') ? 'bangchan' : (keys.includes('hyunjin') ? 'hyunjin' : (p.members || 'both'))),
+    event_name: keys.find(k => !['bangchan', 'hyunjin', 'both'].includes(k)) || p.event_name || '未分类',
+  }).eq('id', id).select()
+  if (error) { toast('更新失败：' + error.message, 'err'); return }
+  if (!data || !data.length) { toast('更新失败：记录不存在或无权限', 'err'); return }
+  toast('标签已更新', 'ok')
+  loadPhotoManage()
+}
+
+window.deletePhoto = async (id) => {
+  if (!confirm('确定删除这张照片？删除后不可恢复。')) return
+  const { data, error } = await cloud.database.from('photos').delete().eq('id', id).select()
+  if (error) { toast('删除失败：' + error.message, 'err'); return }
+  if (!data || !data.length) { toast('删除失败：记录不存在或无权限', 'err'); return }
+  toast('已删除', 'ok')
+  loadPhotoManage()
+}
+
+/* ================= 行程管理 ================= */
+$('#btn-add-event').addEventListener('click', async () => {
+  const err = $('#event-err')
+  err.textContent = ''
+  const title = $('#ev-title').value.trim()
+  const start = $('#ev-start').value
+  const end = $('#ev-end').value || null
+  if (!title) { err.textContent = '请填写活动名称'; return }
+  if (!start) { err.textContent = '请选择开始日期'; return }
+  if (end && end < start) { err.textContent = '结束日期不能早于开始日期'; return }
+  const btn = $('#btn-add-event')
+  btn.disabled = true; btn.textContent = '添加中…'
+  try {
+    const { error } = await cloud.database.from('events').insert({
+      member: $('#ev-member').value,
+      type: $('#ev-type').value,
+      title,
+      start_date: start,
+      end_date: end,
+      location: $('#ev-location').value.trim(),
+      note: $('#ev-note').value.trim(),
+      owner_name: session.user.name || null,
+    }).select()
+    if (error) throw error
+    toast('行程已添加', 'ok')
+    $('#ev-title').value = ''; $('#ev-start').value = ''; $('#ev-end').value = ''
+    $('#ev-location').value = ''; $('#ev-note').value = ''
+    await loadEventManage()
+  } catch (e) {
+    err.textContent = '添加失败：' + (e.message || '')
+  } finally {
+    btn.disabled = false; btn.textContent = '添加行程'
+  }
+})
+
+async function loadEventManage() {
+  let rows = []
+  try { rows = await fetchCloudEvents() } catch (e) { toast('行程加载失败', 'err') }
+  cloudEventsCache = rows
+  /* 活动名称输入建议 */
+  const events = [...new Set([
+    '巡演', '粉丝见面会', '线下快闪', '年末舞台', '日常/幕后',
+    ...rows.map(r => r.title),
+  ])]
+  $('#event-suggestions').innerHTML = events.map(e => `<option value="${esc(e)}">`).join('')
+  /* 行程表 */
+  const body = $('#event-manage-body')
+  if (!rows.length) { body.innerHTML = '<tr><td colspan="5" class="empty-hint">暂无云端行程</td></tr>'; return }
+  body.innerHTML = rows.map(ev => {
+    const c = typeMeta(ev.type).color
+    return `<tr>
+      <td style="white-space:nowrap">${fmtRange(ev.start_date, ev.end_date)}</td>
+      <td><b>${esc(ev.title)}</b>${ev.location ? `<br><span style="color:var(--text-dim);font-size:12px">${esc(ev.location)}</span>` : ''}${ev.note ? `<br><span style="color:var(--text-dim);font-size:12px">${esc(ev.note)}</span>` : ''}</td>
+      <td>${memberLabel(ev.member)}</td>
+      <td><span class="type-chip" style="background:${c}">${typeMeta(ev.type).label}</span></td>
+      <td><button class="btn small danger" onclick="deleteEvent(${ev.id})">删除</button></td>
+    </tr>`
+  }).join('')
+}
+
+window.deleteEvent = async (id) => {
+  if (!confirm('确定删除该行程？删除后不可恢复。')) return
+  const { data, error } = await cloud.database.from('events').delete().eq('id', id).select()
+  if (error) { toast('删除失败：' + error.message, 'err'); return }
+  if (!data || !data.length) { toast('删除失败：记录不存在或无权限', 'err'); return }
+  toast('已删除', 'ok')
+  loadEventManage()
+}
+
+/* ================= 启动 ================= */
+;(async () => {
+  try {
+    cloud = await getCloud()
+  } catch (e) {
+    show('login')
+    $('#login-err').textContent = e.message || '云服务初始化失败，请刷新重试'
+    return
+  }
+  show('login')
+  try {
+    const { data: s } = await cloud.auth.getSession()
+    if (s) { session = s; await enterAdmin(); return }
+  } catch (e) { /* 无会话则停留登录页 */ }
+})()
+</script>
+</body>
+</html>

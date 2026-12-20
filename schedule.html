@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日程展示 · HyunChan 粉丝站</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header id="site-nav"></header>
+
+<main class="page">
+  <div class="wrap">
+    <div class="page-head">
+      <h1>日程展示</h1>
+      <p>Stray Kids 未来 6 个月的演唱会 / 粉丝见面会安排 · 方灿与黄铉辰未来 3 个月的个人行程（含团体活动、线下快闪、个人代言等）</p>
+    </div>
+
+    <div class="tabs" id="schedule-tabs">
+      <button class="tab-btn active" data-tab="group">Stray Kids</button>
+      <button class="tab-btn" data-tab="bangchan">🐺 方灿</button>
+      <button class="tab-btn gold" data-tab="hyunjin">🥟 黄铉辰</button>
+    </div>
+
+    <div class="schedule-note" id="schedule-note"></div>
+    <div class="cal-legend" id="cal-legend"></div>
+
+    <div class="cal-toolbar">
+      <div class="cal-title" id="cal-title"></div>
+      <div class="cal-nav">
+        <button class="btn small" id="cal-prev">← 上一月</button>
+        <button class="btn small" id="cal-today">回到本月</button>
+        <button class="btn small" id="cal-next">下一月 →</button>
+      </div>
+    </div>
+
+    <div class="cal">
+      <div class="cal-week"><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div></div>
+      <div class="cal-days" id="cal-days"><div class="loading">正在加载云端行程…</div></div>
+    </div>
+
+    <div class="upcoming card" style="margin-top:26px">
+      <h2>即将开始</h2>
+      <div id="upcoming-list"><div class="loading">加载中…</div></div>
+    </div>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/data.js"></script>
+<script>
+renderNav('schedule')
+renderFooter()
+
+/* ---------- 状态 ---------- */
+const WINDOW_MONTHS = { group: 6, bangchan: 3, hyunjin: 3 }
+const MEMBER_EVENT_KEYS = { group: ['group'], bangchan: ['group', 'bangchan'], hyunjin: ['group', 'hyunjin'] }
+const NOTES = {
+  group: '展示 Stray Kids 未来 6 个月的演唱会与粉丝见面会安排（含已官宣的年末舞台）。「粉丝见面会」目前暂无官宣场次，管理员可在后台第一时间添加。',
+  bangchan: '方灿未来 3 个月个人行程：包含团体演唱会、粉丝见面会、线下快闪与个人代言活动等。标注「预计 / 待官宣」的活动以官方公告为准。',
+  hyunjin: '黄铉辰未来 3 个月个人行程：包含团体演唱会、粉丝见面会、线下快闪与个人代言活动等。标注「预计 / 待官宣」的活动以官方公告为准。',
+}
+
+let currentTab = 'group'
+let allEvents = []
+let viewMonth = todayStr().slice(0, 7) + '-01'
+let cloudErr = false
+
+/* ---------- 图例 ---------- */
+$('#cal-legend').innerHTML = Object.values(EVENT_TYPES)
+  .map(t => `<span class="lg"><span class="dot" style="background:${t.color}"></span>${t.label}</span>`).join('')
+
+/* ---------- 加载云端行程（公开读） ---------- */
+async function loadEvents() {
+  try {
+    allEvents = await fetchCloudEvents()
+  } catch (e) {
+    cloudErr = true
+    allEvents = []
+    $('#cal-days').innerHTML = '<div class="cal-empty">云端行程加载失败，请检查网络后刷新页面</div>'
+    toast('行程数据加载失败', 'err')
+    return
+  }
+  renderAll()
+}
+
+function windowStartEnd() {
+  const start = todayStr()
+  const endDate = new Date(todayStr() + 'T00:00:00')
+  endDate.setMonth(endDate.getMonth() + WINDOW_MONTHS[currentTab])
+  const end = `${endDate.getFullYear()}-${String(endDate.getMonth() + 1).padStart(2, '0')}-${String(endDate.getDate()).padStart(2, '0')}`
+  return { start, end }
+}
+
+function tabEvents() {
+  const keys = MEMBER_EVENT_KEYS[currentTab]
+  const { start, end } = windowStartEnd()
+  return allEvents.filter(ev => {
+    if (!keys.includes(ev.member)) return false
+    const s = ev.start_date, e = ev.end_date || ev.start_date
+    return e >= start && s <= end
+  })
+}
+
+/* ---------- 渲染 ---------- */
+function renderAll() {
+  $('#schedule-note').textContent = NOTES[currentTab] + (cloudErr ? '（云端数据暂不可用）' : '')
+  renderCalendar()
+  renderUpcoming()
+}
+
+function renderCalendar() {
+  const events = tabEvents()
+  const y = parseInt(viewMonth.slice(0, 4)), m = parseInt(viewMonth.slice(5, 7))
+  $('#cal-title').textContent = `${y} 年 ${m} 月`
+
+  const first = new Date(y, m - 1, 1)
+  let lead = (first.getDay() + 6) % 7          // 周一开头
+  const dim = new Date(y, m, 0).getDate()
+  const prevDim = new Date(y, m - 1, 0).getDate()
+  const t = todayStr()
+
+  let cells = ''
+  for (let i = 0; i < lead; i++) {
+    cells += `<div class="cal-cell dim"><span class="dnum">${prevDim - lead + 1 + i}</span></div>`
+  }
+  for (let d = 1; d <= dim; d++) {
+    const ds = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    const evs = events.filter(ev => {
+      const s = ev.start_date, e = ev.end_date || ev.start_date
+      return ds >= s && ds <= e
+    })
+    cells += `<div class="cal-cell ${ds === t ? 'today' : ''}">
+      <span class="dnum">${d}</span>
+      ${evs.map(ev => {
+        const c = typeMeta(ev.type).color
+        return `<span class="cal-ev" style="background:${c}" title="${esc(ev.title)}｜${fmtRange(ev.start_date, ev.end_date)}${ev.location ? '｜' + esc(ev.location) : ''}">${esc(ev.title)}</span>`
+      }).join('')}
+    </div>`
+  }
+  const total = lead + dim
+  const tail = (7 - total % 7) % 7
+  for (let i = 1; i <= tail; i++) {
+    cells += `<div class="cal-cell dim"><span class="dnum">${i}</span></div>`
+  }
+  $('#cal-days').innerHTML = cells
+
+  /* 月份翻页边界 */
+  const startMonth = todayStr().slice(0, 7)
+  const maxMonth = addMonths(todayStr(), WINDOW_MONTHS[currentTab]).slice(0, 7)
+  const cur = viewMonth.slice(0, 7)
+  $('#cal-prev').disabled = cur <= startMonth
+  $('#cal-next').disabled = cur >= maxMonth
+}
+
+function renderUpcoming() {
+  const { start } = windowStartEnd()
+  const list = tabEvents()
+    .filter(ev => (ev.end_date || ev.start_date) >= start)
+    .sort((a, b) => a.start_date.localeCompare(b.start_date))
+  if (!list.length) {
+    $('#upcoming-list').innerHTML = '<div class="empty-hint">当前时间范围内暂无已官宣行程，管理员可在后台添加最新安排</div>'
+    return
+  }
+  $('#upcoming-list').innerHTML = list.map(ev => {
+    const c = typeMeta(ev.type).color
+    const d = new Date(ev.start_date + 'T00:00:00')
+    return `<div class="upcoming-item">
+      <div class="date-chip" style="background:${c}">${d.getMonth() + 1}/${d.getDate()}<small>${d.getFullYear()}</small></div>
+      <div class="u-body">
+        <div class="u-title">${esc(ev.title)} <span class="type-chip" style="background:${c}">${typeMeta(ev.type).label}</span></div>
+        <div class="u-meta">${fmtRange(ev.start_date, ev.end_date)}${ev.location ? ' ｜ ' + esc(ev.location) : ''}${ev.member !== 'group' ? ' ｜ ' + memberLabel(ev.member) + '个人' : ''}</div>
+        ${ev.note ? `<div class="u-note">${esc(ev.note)}</div>` : ''}
+      </div>
+    </div>`
+  }).join('')
+}
+
+/* ---------- 交互 ---------- */
+$$('#schedule-tabs .tab-btn').forEach(b => b.addEventListener('click', () => {
+  currentTab = b.dataset.tab
+  $$('#schedule-tabs .tab-btn').forEach(x => x.classList.toggle('active', x === b))
+  viewMonth = todayStr().slice(0, 7) + '-01'
+  history.replaceState(null, '', '?t=' + currentTab)
+  renderAll()
+}))
+$('#cal-prev').addEventListener('click', () => { viewMonth = addMonths(viewMonth, -1); renderCalendar() })
+$('#cal-next').addEventListener('click', () => { viewMonth = addMonths(viewMonth, 1); renderCalendar() })
+$('#cal-today').addEventListener('click', () => { viewMonth = todayStr().slice(0, 7) + '-01'; renderCalendar() })
+
+const initialTab = new URLSearchParams(location.search).get('t')
+if (['group', 'bangchan', 'hyunjin'].includes(initialTab)) {
+  currentTab = initialTab
+  $$('#schedule-tabs .tab-btn').forEach(x => x.classList.toggle('active', x.dataset.tab === currentTab))
+}
+
+loadEvents()
+</script>
+</body>
+</html>

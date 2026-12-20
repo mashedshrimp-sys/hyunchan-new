@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>视听库 · HyunChan 粉丝站</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header id="site-nav"></header>
+
+<main class="page">
+  <div class="wrap">
+    <div class="page-head">
+      <h1>视听库</h1>
+      <p>方灿 × 黄铉辰的影像收藏：官方合作曲与舞台、双人综艺，以及 B 站二创检索</p>
+    </div>
+
+    <!-- 二级：官方物料 / 二创 -->
+    <div class="seg-tabs" id="lvl2">
+      <button class="seg-btn active" data-l2="official">📀 官方物料</button>
+      <button class="seg-btn" data-l2="fan">🎨 二创</button>
+    </div>
+
+    <!-- ========== 官方物料 ========== -->
+    <section id="panel-official">
+      <div class="tabs" id="lvl3" style="margin-top:18px">
+        <button class="tab-btn active" data-l3="collabs">🎵 合作曲</button>
+        <button class="tab-btn" data-l3="stage">🎤 直拍 / 舞台</button>
+        <button class="tab-btn" data-l3="show">📺 综艺</button>
+        <button class="tab-btn" data-l3="shorts">📱 合拍短视频</button>
+      </div>
+
+      <!-- 三级① 合作曲（沿用原合作曲界面，B 站官方源优先） -->
+      <div id="l3-collabs">
+        <div class="tabs tabs-mini" id="collab-tabs" style="margin-top:6px"></div>
+        <div id="collab-root"><div class="loading">加载中…</div></div>
+      </div>
+
+      <!-- 三级② 直拍 / 舞台：已收录 + B 站自动检索 -->
+      <div id="l3-stage" style="display:none">
+        <div id="stage-managed"></div>
+        <div class="bili-search card">
+          <h2>🔎 B 站自动检索</h2>
+          <div class="bili-search-bar">
+            <input type="text" id="stage-kw" value="方灿 黄铉辰 舞台" placeholder="输入检索关键词">
+            <button class="btn primary" id="btn-stage-search">检索 B 站</button>
+          </div>
+          <p class="bili-note">自动检索 B 站公开视频（按播放量排序），结果可能不全；点击封面即可播放，管理员可将喜欢的视频「收录」进本站库。</p>
+          <div id="stage-results"><div class="empty-hint">点击「检索 B 站」加载结果</div></div>
+        </div>
+      </div>
+
+      <!-- 三级③ 综艺：四级 tab 二人综艺 / Racha Log -->
+      <div id="l3-show" style="display:none">
+        <div class="tabs tabs-mini" id="lvl4" style="margin-top:6px">
+          <button class="tab-btn active" data-l4="show-pair">💬 二人综艺</button>
+          <button class="tab-btn" data-l4="show-racha">🎬 Racha Log 系列</button>
+        </div>
+        <div id="show-root"><div class="loading">加载中…</div></div>
+      </div>
+
+      <!-- 三级④ 合拍短视频：官方 SNS 双人挑战/短视频合集 -->
+      <div id="l3-shorts" style="display:none">
+        <div id="shorts-root"><div class="loading">加载中…</div></div>
+      </div>
+    </section>
+
+    <!-- ========== 二创 ========== -->
+    <section id="panel-fan" style="display:none">
+      <div id="fan-root"><div class="loading">加载中…</div></div>
+      <div class="bili-search card">
+        <h2>🔎 B 站二创检索</h2>
+        <div class="fan-chips" id="fan-chips">
+          <button class="chip active" data-kw="灿辰">灿辰</button>
+          <button class="chip" data-kw="强迫组">强迫组</button>
+        </div>
+        <div class="bili-search-bar">
+          <input type="text" id="fan-kw" value="灿辰" placeholder="输入检索关键词">
+          <button class="btn primary" id="btn-fan-search">检索 B 站</button>
+        </div>
+        <p class="bili-note">自动检索 B 站公开二创视频（已自动过滤无关内容）；「强迫组」等关键词可能命中无关视频，已尽量筛选。点击封面即可播放。</p>
+        <div id="fan-results"><div class="empty-hint">点击「检索 B 站」加载结果</div></div>
+      </div>
+    </section>
+
+    <div class="gallery-err" id="media-err" style="display:none">云端视频列表加载失败，当前展示内置内容；管理功能请前往管理后台重试。</div>
+  </div>
+</main>
+
+<!-- 视频播放弹窗 -->
+<div class="vmodal" id="vmodal" aria-hidden="true">
+  <div class="vmodal-mask" onclick="closeVmodal()"></div>
+  <div class="vmodal-card">
+    <button class="vmodal-close" onclick="closeVmodal()" aria-label="关闭">✕</button>
+    <div class="vmodal-title" id="vmodal-title"></div>
+    <div class="vmodal-player" id="vmodal-player"></div>
+  </div>
+</div>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/data.js"></script>
+<script>
+renderNav('media')
+renderFooter()
+
+/* ================= 数据 ================= */
+const COLLAB_TAB_LABELS = {
+  redlights: '① 강박 Red Lights', escape: '② ESCAPE',
+  cinema: '③ Cinema 舞台', more: '④ 更多双人舞台',
+}
+function toVideoView(c, i) {
+  return {
+    tab: c.key, badge: c.badge, title: c.title, sub: c.sub,
+    youtube_id: c.youtubeId, bvid: '', platform: 'youtube',
+    extra_id: c.extraId || '', extra_title: c.extraTitle || '',
+    date_line: c.date, stats: c.stats,
+    description: (c.desc || []).join('\n'), cover: c.cover || '', sort: i + 1,
+  }
+}
+let VIDEO_LIST = (window.COLLABS || []).map(toVideoView)
+let adminSession = null
+
+function playerUrl(v) {
+  if (v.platform === 'bilibili' && v.bvid) return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(v.bvid)}&autoplay=0&danmaku=0`
+  if (v.youtube_id) return `https://www.youtube-nocookie.com/embed/${v.youtube_id}`
+  return ''
+}
+function sourceUrl(v) {
+  if (v.platform === 'bilibili' && v.bvid) return `https://www.bilibili.com/video/${v.bvid}`
+  if (v.youtube_id) return `https://www.youtube.com/watch?v=${v.youtube_id}`
+  return ''
+}
+function coverOf(v) {
+  if (v.cover) return v.cover
+  // B 站封面地址含随机 archive hash，无法按 BV 号推导；无 cover 时由 .noimg 兜底显示渐变底+▶
+  if (v.youtube_id) return `https://i.ytimg.com/vi/${v.youtube_id}/hqdefault.jpg`
+  return ''
+}
+
+/* ================= 层级切换 ================= */
+const $panelOfficial = $('#panel-official'), $panelFan = $('#panel-fan')
+function showL2(key) {
+  $$('#lvl2 .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.l2 === key))
+  $panelOfficial.style.display = key === 'official' ? '' : 'none'
+  $panelFan.style.display = key === 'fan' ? '' : 'none'
+  history.replaceState(null, '', '#' + (key === 'official' ? currentL3 : 'fan'))
+}
+$$('#lvl2 .seg-btn').forEach(b => b.addEventListener('click', () => showL2(b.dataset.l2)))
+
+let currentL3 = 'collabs'
+function showL3(key) {
+  currentL3 = key
+  $$('#lvl3 .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.l3 === key))
+  $('#l3-collabs').style.display = key === 'collabs' ? '' : 'none'
+  $('#l3-stage').style.display = key === 'stage' ? '' : 'none'
+  $('#l3-show').style.display = key === 'show' ? '' : 'none'
+  $('#l3-shorts').style.display = key === 'shorts' ? '' : 'none'
+  if (key === 'collabs') renderCollab(currentCollabTab)
+  if (key === 'show') renderShow(currentL4)
+  if (key === 'shorts') renderShow('shorts', '#shorts-root')
+  history.replaceState(null, '', '#official-' + key)
+}
+$$('#lvl3 .tab-btn').forEach(b => b.addEventListener('click', () => showL3(b.dataset.l3)))
+
+let currentL4 = 'show-pair'
+function showL4(key) {
+  currentL4 = key
+  $$('#lvl4 .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.l4 === key))
+  renderShow(key)
+}
+$$('#lvl4 .tab-btn').forEach(b => b.addEventListener('click', () => showL4(b.dataset.l4)))
+
+/* ================= 合作曲（沿用原界面，支持 B 站 / YouTube 双源） ================= */
+let currentCollabTab = 'redlights'
+function collabKeys() {
+  const keys = []
+  VIDEO_LIST.forEach(v => { if (['redlights', 'escape', 'cinema', 'more'].includes(v.tab) && !keys.includes(v.tab)) keys.push(v.tab) })
+  return keys
+}
+function renderCollabTabs() {
+  $('#collab-tabs').innerHTML = collabKeys().map(k =>
+    `<button class="tab-btn ${k === currentCollabTab ? 'active' : ''}" data-key="${esc(k)}">${esc(COLLAB_TAB_LABELS[k] || k)}</button>`).join('')
+  $$('#collab-tabs .tab-btn').forEach(b => b.addEventListener('click', () => {
+    currentCollabTab = b.dataset.key
+    renderCollab(currentCollabTab)
+  }))
+}
+function renderCollab(key) {
+  currentCollabTab = key
+  const v = VIDEO_LIST.find(x => x.tab === key) || VIDEO_LIST.find(x => ['redlights','escape','cinema','more'].includes(x.tab))
+  renderCollabTabs()
+  const root = $('#collab-root')
+  if (!v) { root.innerHTML = '<div class="empty-hint">暂无内容</div>'; return }
+  const url = playerUrl(v)
+  const descParas = String(v.description || '').split('\n').map(s => s.trim()).filter(Boolean)
+  const cover = coverOf(v)
+  root.innerHTML = `
+  <div class="collab-layout">
+    <div class="collab-video">
+      ${url ? `<iframe src="${esc(url)}" title="${esc(v.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>`
+            : `<div class="empty-hint" style="padding:60px 20px">该视频暂未收录播放源，管理员可在后台补充 BV 号</div>`}
+      ${v.extra_id ? `
+      <div class="second-video">
+        <div class="sv-title">▶ ${esc(v.extra_title || '附加视频')}</div>
+        <iframe src="https://www.youtube-nocookie.com/embed/${esc(v.extra_id)}" title="${esc(v.extra_title || '')}" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>
+      </div>` : ''}
+    </div>
+    <div class="collab-desc">
+      ${cover && url ? `<div class="collab-cover"><img src="${esc(cover)}" alt="${esc(v.title)} 封面" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.style.display='none'"></div>` : ''}
+      <span class="badge">${esc(v.badge)}</span>
+      <h2>${esc(v.title)}</h2>
+      <div class="c-sub">${esc(v.sub)}</div>
+      <div class="c-meta"><span>${esc(v.date_line)}</span><span>${esc(v.stats)}</span></div>
+      ${descParas.map(p => `<p>${esc(p)}</p>`).join('')}
+      ${sourceUrl(v) ? `<a class="yt-link" href="${esc(sourceUrl(v))}" target="_blank" rel="noopener">在${v.platform === 'bilibili' ? '哔哩哔哩' : ' YouTube'}打开原视频 ↗</a>` : ''}
+    </div>
+  </div>`
+}
+
+/* ================= 综艺 / 二创大卡片网格（官方物料同款展示） ================= */
+function renderShow(tab, rootSel) {
+  const list = VIDEO_LIST.filter(v => v.tab === tab)
+  const root = $(rootSel || '#show-root')
+  if (!list.length) { root.innerHTML = '<div class="empty-hint">该板块暂无收录内容</div>'; return }
+  root.innerHTML = `<div class="show-grid">` + list.map((v, i) => {
+    const url = playerUrl(v)
+    const cover = coverOf(v)
+    return `
+    <article class="show-card ${url ? '' : 'pending'}" ${url ? `data-vi="${VIDEO_LIST.indexOf(v)}"` : ''}>
+      <div class="show-cover">
+        ${cover && url ? `<img src="${esc(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg')">` : ''}
+        ${url ? '<span class="show-play">▶</span>' : '<span class="show-play">待补充</span>'}
+      </div>
+      <div class="show-body">
+        <span class="badge">${esc(v.badge)}</span>
+        <h3>${esc(v.title)}</h3>
+        <div class="show-sub">${esc(v.sub)}</div>
+        <div class="show-meta">${esc(v.date_line)}${v.stats ? ' ｜ ' + esc(v.stats) : ''}</div>
+        ${String(v.description || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 2).map(p => `<p>${esc(p)}</p>`).join('')}
+      </div>
+    </article>`
+  }).join('') + '</div>'
+  $$('.show-card[data-vi]', root).forEach(el => el.addEventListener('click', () => {
+    const v = VIDEO_LIST[+el.dataset.vi]
+    openVmodal(v.title, playerUrl(v))
+  }))
+}
+
+/* ================= B 站自动检索 ================= */
+const BILI_PROXIES = [
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
+]
+async function biliSearch(keyword) {
+  const api = 'https://api.bilibili.com/x/web-interface/search/type?search_type=video&order=click&keyword=' + encodeURIComponent(keyword)
+  for (const wrap of BILI_PROXIES) {
+    try {
+      const ctl = new AbortController()
+      const t = setTimeout(() => ctl.abort(), 15000)
+      const r = await fetch(wrap(api), { signal: ctl.signal })
+      clearTimeout(t)
+      if (!r.ok) continue
+      const j = await r.json()
+      if (j && j.code === 0) return (j && j.data && j.data.result) || []
+    } catch (e) { /* 尝试下一个代理 */ }
+  }
+  return null
+}
+/* 相关性过滤：放行 SKZ/双人相关，排除"强迫症"等无关命中 */
+const REL_WORDS = ['stray kids', 'straykids', 'skz', '方灿', '黄铉辰', '铉辰', '灿辰', '强迫', '강박', 'bang chan', 'hyunjin', ' 현진', '방찬']
+function biliRelevant(list) {
+  return list.filter(r => {
+    if (r.type !== 'video' || !r.bvid) return false
+    const t = (r.title || '').toLowerCase()
+    const hasRel = REL_WORDS.some(k => t.includes(k.toLowerCase()))
+    if (!hasRel) return false
+    if (t.includes('强迫症') && !['stray', 'skz', '方灿', '铉辰', '灿辰', '黄铉辰'].some(k => t.includes(k))) return false
+    return true
+  })
+}
+function fmtPlay(n) {
+  n = parseInt(n, 10)
+  if (isNaN(n)) return '-'
+  if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, '') + '万'
+  return String(n)
+}
+function fmtPub(ts) {
+  const d = new Date(ts * 1000)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+function stripTitle(t) { return esc(String(t || '').replace(/<[^>]+>/g, '')) }
+
+async function runBiliSearch(kwInput, boxSel, collectTab) {
+  const kw = kwInput.value.trim()
+  const box = $(boxSel)
+  if (!kw) { toast('请输入检索关键词', 'err'); return }
+  box.innerHTML = '<div class="loading">正在检索 B 站…（约需几秒）</div>'
+  const result = await biliSearch(kw)
+  if (result === null) {
+    box.innerHTML = '<div class="empty-hint">检索失败：B 站接口暂不可达（可能被限流），请稍后重试；已收录的视频仍可正常播放。</div>'
+    return
+  }
+  const list = biliRelevant(result).slice(0, 20)
+  if (!list.length) { box.innerHTML = '<div class="empty-hint">未检索到相关视频，换个关键词试试</div>'; return }
+  box.innerHTML = `<div class="bili-count">检索到 ${list.length} 条相关视频（按播放量排序，点击封面播放）</div>
+  <div class="bili-grid">` + list.map((r, i) => `
+    <figure class="bili-card" data-i="${i}">
+      <div class="bili-thumb">
+        <img src="${esc((r.pic || '').replace(/^\/\//, 'https://'))}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <span class="bili-play">▶</span>
+        ${adminSession ? `<button class="bili-collect" data-i="${i}" title="收录进本站库">＋收录</button>` : ''}
+      </div>
+      <figcaption>
+        <div class="bili-title">${stripTitle(r.title)}</div>
+        <div class="bili-meta">UP：${esc(r.author || '-')} ｜ ${fmtPlay(r.play)}次播放 ｜ ${fmtPub(r.pubdate)}</div>
+      </figcaption>
+    </figure>`).join('') + '</div>'
+  window._biliCache = list
+  window._biliCollectTab = collectTab
+  $$('.bili-card', box).forEach(el => el.addEventListener('click', e => {
+    if (e.target.classList.contains('bili-collect')) return
+    const r = window._biliCache[+el.dataset.i]
+    openVmodal(stripTitle(r.title), `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(r.bvid)}&autoplay=0&danmaku=0`)
+  }))
+  $$('.bili-collect', box).forEach(btn => btn.addEventListener('click', async e => {
+    e.stopPropagation()
+    const r = window._biliCache[+btn.dataset.i]
+    await collectBili(r, window._biliCollectTab)
+  }))
+}
+
+/* 收录：管理员会话下把检索结果写入 videos 表 */
+async function collectBili(r, tab) {
+  if (!adminSession) return
+  try {
+    let pic = r.pic || ''
+    if (pic.startsWith('//')) pic = 'https:' + pic
+    else if (pic.startsWith('http://')) pic = 'https://' + pic.slice(7)
+    const { error } = await (await getCloud()).database.from('videos').insert({
+      tab, platform: 'bilibili', bvid: r.bvid,
+      title: String(r.title || '').replace(/<[^>]+>/g, '').slice(0, 80),
+      sub: `UP主：${r.author || '-'}`, badge: 'B站收录',
+      stats: `B 站播放量 ${fmtPlay(r.play)}`,
+      cover: pic,
+      sort: 90, owner_name: adminSession.user.name || null,
+    })
+    if (error) throw error
+    toast('已收录到本站视听库', 'ok')
+    await loadVideos()
+    if (tab === 'stage') renderManaged('stage', '#stage-managed')
+    else renderShow('fanmade', '#fan-root')
+  } catch (e) { toast('收录失败：' + (e.message || ''), 'err') }
+}
+
+/* 已收录区（直拍/舞台、二创） */
+function renderManaged(tab, boxSel) {
+  const box = $(boxSel)
+  const list = VIDEO_LIST.filter(v => v.tab === tab)
+  if (!list.length) { box.innerHTML = ''; return }
+  box.innerHTML = `<div class="card managed-box">
+    <h2>⭐ 已收录（${list.length}）</h2>
+    <div class="managed-row">` + list.map(v => {
+      const url = playerUrl(v)
+      const cover = coverOf(v)
+      return `<div class="managed-card ${url ? '' : 'pending'}" data-id="${v.id}">
+        <div class="mc-cover">${cover && url ? `<img src="${esc(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}<span>${url ? '▶' : '待补充'}</span></div>
+        <div class="mc-body">
+          <b>${esc(v.title)}</b>
+          <small>${esc(v.stats || v.sub || '')}</small>
+        </div>
+        ${adminSession && v.id ? '<button class="mc-del" title="删除">✕</button>' : ''}
+      </div>`
+    }).join('') + '</div></div>'
+  $$('.managed-card', box).forEach(el => el.addEventListener('click', async e => {
+    const v = VIDEO_LIST.find(x => x.id === +el.dataset.id)
+    if (!v) return
+    if (e.target.classList.contains('mc-del')) {
+      if (!confirm('确定从收录中删除该视频？')) return
+      try {
+        const { error } = await (await getCloud()).database.from('videos').delete().eq('id', v.id).select()
+        if (error) throw error
+        toast('已删除', 'ok'); await loadVideos()
+        renderManaged(tab, boxSel)
+      } catch (err) { toast('删除失败：' + (err.message || ''), 'err') }
+      return
+    }
+    const url = playerUrl(v)
+    if (url) openVmodal(v.title, url)
+  }))
+}
+
+/* ================= 播放弹窗 ================= */
+function openVmodal(title, url) {
+  if (!url) return
+  $('#vmodal-title').innerHTML = title
+  $('#vmodal-player').innerHTML = `<iframe src="${esc(url)}" allowfullscreen allow="autoplay; fullscreen" scrolling="no" frameborder="0"></iframe>`
+  $('#vmodal').classList.add('show')
+  document.body.style.overflow = 'hidden'
+}
+function closeVmodal() {
+  $('#vmodal').classList.remove('show')
+  $('#vmodal-player').innerHTML = ''
+  document.body.style.overflow = ''
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeVmodal() })
+
+/* ================= 事件绑定与启动 ================= */
+$('#btn-stage-search').addEventListener('click', () => runBiliSearch($('#stage-kw'), '#stage-results', 'stage'))
+$('#stage-kw').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btn-stage-search').click() })
+$('#btn-fan-search').addEventListener('click', () => runBiliSearch($('#fan-kw'), '#fan-results', 'fanmade'))
+$('#fan-kw').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btn-fan-search').click() })
+$$('#fan-chips .chip').forEach(c => c.addEventListener('click', () => {
+  $$('#fan-chips .chip').forEach(x => x.classList.toggle('active', x === c))
+  $('#fan-kw').value = c.dataset.kw
+  $('#btn-fan-search').click()
+}))
+
+async function loadVideos() {
+  try {
+    const rows = await fetchCloudVideos()
+    if (rows && rows.length) {
+      VIDEO_LIST = rows
+      $('#media-err').style.display = 'none'
+      return
+    }
+    $('#media-err').style.display = 'block'
+  } catch (e) {
+    $('#media-err').style.display = 'block'
+  }
+}
+
+/* hash 路由：#official-collabs / #official-stage / #official-show / #fan */
+function route() {
+  const h = (location.hash || '').replace('#', '')
+  if (h === 'fan') { showL2('fan'); return }
+  showL2('official')
+  const l3 = h.replace('official-', '')
+  if (['collabs', 'stage', 'show', 'shorts'].includes(l3)) showL3(l3)
+  else showL3('collabs')
+}
+window.addEventListener('hashchange', route)
+
+;(async () => {
+  /* 管理员会话检测（决定是否显示收录/删除按钮） */
+  try {
+    const cloud = await getCloud()
+    const { data: s } = await cloud.auth.getSession()
+    if (s) adminSession = s
+  } catch (e) { /* 未登录也不影响浏览 */ }
+  await loadVideos()
+  route()
+  renderCollab('redlights')
+  renderManaged('stage', '#stage-managed')
+  renderShow('fanmade', '#fan-root')
+  renderShow('shorts', '#shorts-root')
+})()
+</script>
+</body>
+</html>

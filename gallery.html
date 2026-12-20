@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>双人合照 · HyunChan 粉丝站</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header id="site-nav"></header>
+
+<main class="page">
+  <div class="wrap">
+    <div class="page-head">
+      <h1>双人合照</h1>
+      <p>方灿 × 黄铉辰同框瞬间 · 瀑布流展示，可按人物姓名与所属活动名称筛选</p>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-group">
+        <label>人物姓名</label>
+        <select id="filter-member">
+          <option value="all">全部</option>
+          <option value="bangchan">方灿</option>
+          <option value="hyunjin">黄铉辰</option>
+          <option value="both">双人同框</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>所属活动名称</label>
+        <select id="filter-event"><option value="all">全部活动</option></select>
+      </div>
+      <span class="filter-count" id="filter-count"></span>
+    </div>
+
+    <div class="gallery-err" id="gallery-err">云端照片加载失败，当前仅显示站内基础图库；续传功能请前往管理后台重试。</div>
+
+    <div class="masonry" id="masonry"><div class="loading">正在加载照片…</div></div>
+    <p class="gallery-tip">💡 管理员可在「管理后台」持续上传新照片，上传后即可在此页面按人物与活动筛选展示。</p>
+  </div>
+</main>
+
+<!-- 灯箱 -->
+<div class="lightbox" id="lightbox">
+  <button class="lb-close" onclick="closeLightbox()">✕</button>
+  <img id="lb-img" src="" alt="">
+  <div class="lb-cap" id="lb-cap"></div>
+</div>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/data.js"></script>
+<script>
+renderNav('gallery')
+renderFooter()
+
+let cloudPhotos = []
+let memberFilter = 'all'
+let eventFilter = 'all'
+
+function allPhotos() {
+  const seeds = SEED_PHOTOS.map(p => ({ ...p, isSeed: true }))
+  const cloud = cloudPhotos.map(p => ({
+    id: 'cloud-' + p.id,
+    src: p.image,
+    members: p.members || 'both',
+    event_name: p.event_name || '未分类',
+    tags: p.tags || '',
+    title: p.title || '云端照片',
+  }))
+  return [...cloud, ...seeds]
+}
+
+function renderEventOptions() {
+  const events = [...new Set(allPhotos().flatMap(p => photoEventTags(p)).filter(Boolean))]
+  const sel = $('#filter-event')
+  const cur = eventFilter
+  sel.innerHTML = '<option value="all">全部活动</option>' +
+    events.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join('')
+  sel.value = events.includes(cur) ? cur : 'all'
+  eventFilter = sel.value
+}
+
+function captionHtml(p) {
+  const ev = photoEventTags(p)
+  const evLabel = ev.length ? ev.join(' ｜ ') : '未分类'
+  return `<span>${esc(photoMemberLabel(p))} ｜ ${esc(evLabel)}</span>`
+}
+
+function renderGallery() {
+  const list = allPhotos().filter(p =>
+    (memberFilter === 'all' || photoHasMember(p, memberFilter)) &&
+    (eventFilter === 'all' || photoEventTags(p).includes(eventFilter))
+  )
+  $('#filter-count').textContent = `共 ${list.length} 张`
+  if (!list.length) {
+    $('#masonry').innerHTML = '<div class="empty-hint" style="grid-column:1/-1">没有符合筛选条件的照片</div>'
+    return
+  }
+  $('#masonry').innerHTML = list.map((p, i) => `
+    <figure class="m-item" data-idx="${i}">
+      <img src="${p.src}" alt="方灿 × 黄铉辰 双人合照" loading="lazy">
+      <figcaption class="m-cap">${captionHtml(p)}</figcaption>
+    </figure>`).join('')
+
+  $$('#masonry .m-item').forEach(el => el.addEventListener('click', () => {
+    const p = list[+el.dataset.idx]
+    $('#lb-img').src = p.src
+    $('#lb-cap').innerHTML = captionHtml(p)
+    $('#lightbox').classList.add('show')
+  }))
+}
+
+function closeLightbox() { $('#lightbox').classList.remove('show') }
+$('#lightbox').addEventListener('click', e => { if (e.target.id === 'lightbox') closeLightbox() })
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox() })
+
+$('#filter-member').addEventListener('change', e => { memberFilter = e.target.value; renderGallery() })
+$('#filter-event').addEventListener('change', e => { eventFilter = e.target.value; renderGallery() })
+
+/* 加载：先渲染本地种子，再异步合并云端续传照片 */
+renderEventOptions()
+renderGallery()
+;(async () => {
+  try {
+    cloudPhotos = await fetchCloudPhotos()
+    $('#gallery-err').style.display = 'none'
+  } catch (e) {
+    $('#gallery-err').style.display = 'block'
+    cloudPhotos = []
+  }
+  renderEventOptions()
+  renderGallery()
+})()
+</script>
+</body>
+</html>

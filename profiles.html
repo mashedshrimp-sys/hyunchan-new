@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人物简介 · HyunChan 粉丝站</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header id="site-nav"></header>
+
+<main class="page">
+  <div class="wrap">
+    <div class="page-head">
+      <h1>人物简介</h1>
+      <p id="profile-intro">方灿与黄铉辰的基础资料、个人单曲、SKZOO 角色，以及各自在 YouTube 上播放量最高的视频</p>
+    </div>
+
+    <div class="tabs" id="member-tabs">
+      <button class="tab-btn" data-member="bangchan">🐺 方灿 Bang Chan</button>
+      <button class="tab-btn gold" data-member="hyunjin">🥟 黄铉辰 Hyunjin</button>
+    </div>
+
+    <div id="profile-root"><div class="loading">加载中…</div></div>
+  </div>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/data.js"></script>
+<script>
+renderNav('profiles')
+renderFooter()
+
+/* 云端内容覆盖（文案 / 头像 / SKZOO 头像），后台可改 */
+let CONTENT = {}
+;(async () => {
+  try {
+    CONTENT = await fetchCloudContent()
+    if (CONTENT.profile_intro) $('#profile-intro').textContent = CONTENT.profile_intro
+    renderProfile(currentTab)   // 用覆盖数据重绘当前页
+  } catch (e) { /* 保留默认 */ }
+})()
+
+const TAB_META = {
+  bangchan: { cls: 'bangchan', grad: 'linear-gradient(135deg, var(--red), #b3232e)' },
+  hyunjin:  { cls: 'hyunjin',  grad: 'linear-gradient(135deg, #d99a2b, #a86f14)' },
+}
+let currentTab = 'bangchan'
+
+function avatarHtml(key, emoji) {
+  const src = CONTENT['avatar_' + key]
+  return src ? `<img class="avatar-img" src="${src}" alt="人物头像">` : `<div class="avatar">${emoji}</div>`
+}
+function skzooImgHtml(key) {
+  const src = CONTENT['skzoo_' + key]
+  return src ? `<img class="zoo-img" src="${src}" alt="SKZOO 形象">` : ''
+}
+function bioBlock(key) {
+  const bio = (CONTENT['bio_' + key] || '').trim()
+  return bio ? `<div class="card bio-card"><h2>简介</h2><p class="bio-text">${esc(bio).replace(/\n/g, '<br>')}</p></div>` : ''
+}
+
+function renderProfile(key) {
+  currentTab = key
+  const m = MEMBERS[key]
+  const t = TAB_META[key]
+  $$('#member-tabs .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.member === key))
+
+  $('#profile-root').innerHTML = `
+  <div class="profile-grid">
+    <div class="profile-side">
+      <div class="card idcard ${t.cls}">
+        ${avatarHtml(key, m.skzoo.emoji)}
+        <h2>${m.name}</h2>
+        <div class="en">${m.en} · ${m.kr}</div>
+        <div class="tags">
+          ${m.role.split(' · ').map(r => `<span class="tag">${r}</span>`).join('')}
+          <span class="tag">${m.unit}</span>
+        </div>
+      </div>
+      <div class="skzoo-box">
+        ${skzooImgHtml(key)}
+        <div class="zoo-emoji">${m.skzoo.emoji}</div>
+        <b>SKZOO · ${m.skzoo.name}</b>
+        <p>${m.skzoo.animal}｜${m.skzoo.desc}</p>
+      </div>
+    </div>
+
+    <div>
+      ${bioBlock(key)}
+      <div class="card">
+        <h2>基础资料</h2>
+        <div class="info-list">
+          <div class="info-row"><span class="k">姓名</span><span>${m.name}（本名：${m.realName}）</span></div>
+          <div class="info-row"><span class="k">艺名</span><span>${m.en} / ${m.kr}</span></div>
+          <div class="info-row"><span class="k">出身</span><span>${m.birthplace}</span></div>
+          <div class="info-row"><span class="k">生日</span><span>${m.birth}（${m.zodiac}）</span></div>
+          <div class="info-row"><span class="k">国籍</span><span>${m.nationality}</span></div>
+          <div class="info-row"><span class="k">担当</span><span>${m.role}</span></div>
+          <div class="info-row"><span class="k">出道</span><span>${m.debut}</span></div>
+          <div class="info-row"><span class="k">经纪公司</span><span>${m.agency}</span></div>
+          <div class="info-row"><span class="k">代言</span><span>${m.brand}</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>个人单曲 / 自创曲</h2>
+        <ul class="song-list">
+          ${m.songs.map(s => `<li><span>🎵 ${s.name}</span><span class="from">${s.from}</span></li>`).join('')}
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>YouTube 播放量最高视频</h2>
+        <div class="video-card">
+          <iframe src="https://www.youtube.com/embed/${m.topVideo.id}" title="${esc(m.topVideo.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+        </div>
+        <div class="video-meta">
+          <div class="v-title">${esc(m.topVideo.title)}</div>
+          <div class="v-sub">频道：${esc(m.topVideo.channel)} ｜ ${esc(m.topVideo.note)}</div>
+          <span class="v-stat">▶ ${esc(m.topVideo.views)} 播放</span>
+        </div>
+      </div>
+    </div>
+  </div>`
+}
+
+$$('#member-tabs .tab-btn').forEach(b => b.addEventListener('click', () => {
+  renderProfile(b.dataset.member)
+  history.replaceState(null, '', '?m=' + b.dataset.member)
+}))
+
+const initial = new URLSearchParams(location.search).get('m')
+renderProfile(MEMBERS[initial] ? initial : 'bangchan')
+</script>
+</body>
+</html>
