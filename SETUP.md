@@ -100,16 +100,20 @@ const SUPABASE_CONFIG = {
 
 ### 5.1 推送到 GitHub
 
+> 本地 git 仓库**已初始化并完成首次提交**（分支 `main`，43 个文件）。
+> 你只需在 GitHub 建一个 **Public 空仓库**，然后在项目目录执行：
+
 ```bash
 cd hyunchan-fansite-v2
-git init
-git add .
-git commit -m "init: supabase version"
-# 在 GitHub 新建一个 Public 仓库后：
 git remote add origin https://github.com/你的用户名/仓库名.git
-git branch -M main
 git push -u origin main
 ```
+
+- 若推送时弹出登录窗口，用浏览器 GitHub 账号授权即可（Windows 会弹 Git Credential Manager）
+- 建仓库时**不要**勾选 "Add a README / .gitignore / license"，否则会产生冲突；建空仓库即可
+- 若提示 remote 已存在，用 `git remote set-url origin https://github.com/你的用户名/仓库名.git` 替换
+
+> 本项目已实际推送完成：仓库 `https://github.com/mashedshrimp-sys/hyunchan-new`，分支 `main`，43 个文件核对无误。以后本地改完代码，用 `git add -A && git commit -m "更新说明" && git push origin main` 即可触发 Cloudflare 自动重新部署。
 
 ### 5.2 连接 Cloudflare Pages
 
