@@ -18,6 +18,17 @@
       <p>方灿 × 黄铉辰的影像收藏：官方合作曲与舞台、双人综艺，以及 B 站二创检索</p>
     </div>
 
+    <!-- 播放模式：地区自动检测 + 手动覆盖 -->
+    <div class="region-bar">
+      <span class="region-label">播放模式</span>
+      <div class="region-btns" id="region-btns">
+        <button data-region="auto" class="active">自动</button>
+        <button data-region="cn">大陆</button>
+        <button data-region="overseas">海外</button>
+      </div>
+      <span class="region-tip" id="region-tip">正在检测网络环境…</span>
+    </div>
+
     <!-- 二级：官方物料 / 二创 -->
     <div class="seg-tabs" id="lvl2">
       <button class="seg-btn active" data-l2="official">📀 官方物料</button>
@@ -97,6 +108,7 @@
     <button class="vmodal-close" onclick="closeVmodal()" aria-label="关闭">✕</button>
     <div class="vmodal-title" id="vmodal-title"></div>
     <div class="vmodal-player" id="vmodal-player"></div>
+    <div class="vmodal-fallback" id="vmodal-fallback" style="display:none"></div>
   </div>
 </div>
 
@@ -125,21 +137,126 @@ function toVideoView(c, i) {
 let VIDEO_LIST = (window.COLLABS || []).map(toVideoView)
 let adminSession = null
 
+/* ================= 地区感知播放 =================
+ * B 站 iframe 播放器对海外 IP 有地区版权限制，海外常无法播放。
+ * 策略：大陆 IP → B 站内嵌；海外 IP → 切 YouTube 源或给出外链引导。
+ * 检测结果缓存 localStorage；用户可手动覆盖（auto / cn / overseas）。
+ */
+const REGION_KEY = 'hc_play_region'
+let PLAY_REGION = 'auto'   // auto | cn | overseas
+let REGION_DETECTED = null // 探测到的实际地区：cn | overseas | null
+
+// 合作曲的 YouTube 官方源（B 站搬运在海外受限时的可靠替代）
+const COLLAB_YT = {
+  redlights: 'k8Y6ZTjmCXs', escape: 'htzD7Piqnp8',
+  cinema: 'lgAXe0K2mTc', more: 'JcXg8p2PIWE',
+}
+function youtubeIdOf(v) {
+  if (v.youtube_id) return v.youtube_id
+  if (COLLAB_YT[v.tab]) return COLLAB_YT[v.tab]
+  return ''
+}
+
+function effectiveRegion() {
+  if (PLAY_REGION !== 'auto') return PLAY_REGION
+  return REGION_DETECTED || 'cn' // 探测失败时保守按大陆处理
+}
+function isOverseas() { return effectiveRegion() === 'overseas' }
+
+async function detectRegion() {
+  let cached = null
+  try { cached = localStorage.getItem(REGION_KEY) } catch (e) {}
+  PLAY_REGION = (cached === 'cn' || cached === 'overseas') ? cached : 'auto'
+  if (PLAY_REGION !== 'auto') {
+    REGION_DETECTED = null
+    updateRegionBar()
+    return
+  }
+  // 用多个免费无 key 的 IP 地理接口探测，任一成功即可
+  const apis = [
+    'https://ipwho.is/',
+    'https://ipapi.co/json/',
+  ]
+  for (const api of apis) {
+    try {
+      const ctl = new AbortController()
+      const t = setTimeout(() => ctl.abort(), 5000)
+      const r = await fetch(api, { signal: ctl.signal })
+      clearTimeout(t)
+      if (!r.ok) continue
+      const j = await r.json()
+      const code = j.country_code || (j.country && j.country_code) || ''
+      if (code) {
+        REGION_DETECTED = (code === 'CN') ? 'cn' : 'overseas'
+        break
+      }
+    } catch (e) { /* 换下一个接口 */ }
+  }
+  updateRegionBar()
+}
+
+function updateRegionBar() {
+  const eff = effectiveRegion()
+  const modeText = PLAY_REGION === 'auto'
+    ? (REGION_DETECTED ? `自动检测：${eff === 'cn' ? '大陆' : '海外'}` : '自动（检测失败，默认大陆）')
+    : `手动：${eff === 'cn' ? '大陆' : '海外'}`
+  const tip = $('#region-tip')
+  if (tip) tip.textContent = modeText + (eff === 'overseas' ? ' · 已为海外优化播放源' : '')
+  $$('#region-btns button').forEach(b => b.classList.toggle('active', b.dataset.region === PLAY_REGION))
+}
+
+function bindRegionButtons() {
+  $$('#region-btns button').forEach(b => b.addEventListener('click', async () => {
+    PLAY_REGION = b.dataset.region
+    try {
+      if (PLAY_REGION === 'auto') localStorage.removeItem(REGION_KEY)
+      else localStorage.setItem(REGION_KEY, PLAY_REGION)
+    } catch (e) {}
+    if (PLAY_REGION === 'auto' && !REGION_DETECTED) await detectRegion()
+    updateRegionBar()
+    rerenderAll()
+    toast(PLAY_REGION === 'auto' ? '已恢复自动检测' : `已切换为${PLAY_REGION === 'cn' ? '大陆' : '海外'}播放模式`, 'ok')
+  }))
+}
+
 function playerUrl(v) {
+  // 海外优先 YouTube（含合作曲官方源），规避 B 站地区限制
+  if (isOverseas()) {
+    const yt = youtubeIdOf(v)
+    if (yt) return `https://www.youtube-nocookie.com/embed/${yt}`
+  }
   if (v.platform === 'bilibili' && v.bvid) return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(v.bvid)}&autoplay=0&danmaku=0`
-  if (v.youtube_id) return `https://www.youtube-nocookie.com/embed/${v.youtube_id}`
+  const yt2 = youtubeIdOf(v)
+  if (yt2) return `https://www.youtube-nocookie.com/embed/${yt2}`
   return ''
 }
 function sourceUrl(v) {
+  const yt = youtubeIdOf(v)
+  // 海外且无 YouTube 源时，给 B 站外链（网页版限制比 iframe 宽松，可登录观看）
+  if (isOverseas()) {
+    if (yt) return `https://www.youtube.com/watch?v=${yt}`
+    if (v.bvid) return `https://www.bilibili.com/video/${v.bvid}`
+  }
   if (v.platform === 'bilibili' && v.bvid) return `https://www.bilibili.com/video/${v.bvid}`
-  if (v.youtube_id) return `https://www.youtube.com/watch?v=${v.youtube_id}`
+  if (yt) return `https://www.youtube.com/watch?v=${yt}`
   return ''
 }
 function coverOf(v) {
   if (v.cover) return v.cover
   // B 站封面地址含随机 archive hash，无法按 BV 号推导；无 cover 时由 .noimg 兜底显示渐变底+▶
-  if (v.youtube_id) return `https://i.ytimg.com/vi/${v.youtube_id}/hqdefault.jpg`
+  const yt = youtubeIdOf(v)
+  if (yt) return `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`
   return ''
+}
+// 海外无 YouTube 源时：给出明确外链引导，而不是一个必黑的 iframe
+function fallbackFor(v) {
+  if (!isOverseas()) return ''
+  const yt = youtubeIdOf(v)
+  if (yt) return ''
+  const bili = v.bvid ? `https://www.bilibili.com/video/${v.bvid}` : ''
+  return bili
+    ? `<div class="overseas-tip">该视频在海外受 B 站地区限制，内嵌播放器可能无法播放。<br>请点击右侧链接前往 B 站网页版观看（登录后可播性更好）：<br><a class="yt-link" href="${esc(bili)}" target="_blank" rel="noopener">在哔哩哔哩观看 ↗</a></div>`
+    : ''
 }
 
 /* ================= 层级切换 ================= */
@@ -197,6 +314,9 @@ function renderCollab(key) {
   const root = $('#collab-root')
   if (!v) { root.innerHTML = '<div class="empty-hint">暂无内容</div>'; return }
   const url = playerUrl(v)
+  const src = sourceUrl(v)
+  const tip = fallbackFor(v)
+  const srcName = isOverseas() && youtubeIdOf(v) ? 'YouTube' : (v.platform === 'bilibili' ? '哔哩哔哩' : 'YouTube')
   const descParas = String(v.description || '').split('\n').map(s => s.trim()).filter(Boolean)
   const cover = coverOf(v)
   root.innerHTML = `
@@ -204,6 +324,7 @@ function renderCollab(key) {
     <div class="collab-video">
       ${url ? `<iframe src="${esc(url)}" title="${esc(v.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>`
             : `<div class="empty-hint" style="padding:60px 20px">该视频暂未收录播放源，管理员可在后台补充 BV 号</div>`}
+      ${tip}
       ${v.extra_id ? `
       <div class="second-video">
         <div class="sv-title">▶ ${esc(v.extra_title || '附加视频')}</div>
@@ -217,7 +338,7 @@ function renderCollab(key) {
       <div class="c-sub">${esc(v.sub)}</div>
       <div class="c-meta"><span>${esc(v.date_line)}</span><span>${esc(v.stats)}</span></div>
       ${descParas.map(p => `<p>${esc(p)}</p>`).join('')}
-      ${sourceUrl(v) ? `<a class="yt-link" href="${esc(sourceUrl(v))}" target="_blank" rel="noopener">在${v.platform === 'bilibili' ? '哔哩哔哩' : ' YouTube'}打开原视频 ↗</a>` : ''}
+      ${src ? `<a class="yt-link" href="${esc(src)}" target="_blank" rel="noopener">在${srcName}打开原视频 ↗</a>` : ''}
     </div>
   </div>`
 }
@@ -247,7 +368,7 @@ function renderShow(tab, rootSel) {
   }).join('') + '</div>'
   $$('.show-card[data-vi]', root).forEach(el => el.addEventListener('click', () => {
     const v = VIDEO_LIST[+el.dataset.vi]
-    openVmodal(v.title, playerUrl(v))
+    openVmodal(v.title, playerUrl(v), v)
   }))
 }
 
@@ -325,7 +446,8 @@ async function runBiliSearch(kwInput, boxSel, collectTab) {
   $$('.bili-card', box).forEach(el => el.addEventListener('click', e => {
     if (e.target.classList.contains('bili-collect')) return
     const r = window._biliCache[+el.dataset.i]
-    openVmodal(stripTitle(r.title), `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(r.bvid)}&autoplay=0&danmaku=0`)
+    const tmpV = { bvid: r.bvid, platform: 'bilibili', youtube_id: '' }
+    openVmodal(stripTitle(r.title), `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(r.bvid)}&autoplay=0&danmaku=0`, tmpV)
   }))
   $$('.bili-collect', box).forEach(btn => btn.addEventListener('click', async e => {
     e.stopPropagation()
@@ -390,26 +512,39 @@ function renderManaged(tab, boxSel) {
       return
     }
     const url = playerUrl(v)
-    if (url) openVmodal(v.title, url)
+    if (url) openVmodal(v.title, url, v)
   }))
 }
 
 /* ================= 播放弹窗 ================= */
-function openVmodal(title, url) {
+function openVmodal(title, url, v) {
   if (!url) return
   $('#vmodal-title').innerHTML = title
-  $('#vmodal-player').innerHTML = `<iframe src="${esc(url)}" allowfullscreen allow="autoplay; fullscreen" scrolling="no" frameborder="0"></iframe>`
+  $('#vmodal-player').innerHTML = `<iframe src="${esc(url)}" allowfullscreen allow="autoplay; fullscreen" scrolling="no" frameborder="0" referrerpolicy="no-referrer"></iframe>`
+  const fb = $('#vmodal-fallback')
+  const tip = v ? fallbackFor(v) : ''
+  fb.innerHTML = tip
+  fb.style.display = tip ? 'block' : 'none'
   $('#vmodal').classList.add('show')
   document.body.style.overflow = 'hidden'
 }
 function closeVmodal() {
   $('#vmodal').classList.remove('show')
   $('#vmodal-player').innerHTML = ''
+  $('#vmodal-fallback').innerHTML = ''
+  $('#vmodal-fallback').style.display = 'none'
   document.body.style.overflow = ''
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeVmodal() })
 
 /* ================= 事件绑定与启动 ================= */
+function rerenderAll() {
+  renderCollab(currentCollabTab)
+  renderManaged('stage', '#stage-managed')
+  renderShow(currentL4)
+  if (currentL3 === 'shorts') renderShow('shorts', '#shorts-root')
+  renderShow('fanmade', '#fan-root')
+}
 $('#btn-stage-search').addEventListener('click', () => runBiliSearch($('#stage-kw'), '#stage-results', 'stage'))
 $('#stage-kw').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btn-stage-search').click() })
 $('#btn-fan-search').addEventListener('click', () => runBiliSearch($('#fan-kw'), '#fan-results', 'fanmade'))
@@ -452,12 +587,11 @@ window.addEventListener('hashchange', route)
     const { data: s } = await cloud.auth.getSession()
     if (s) adminSession = s
   } catch (e) { /* 未登录也不影响浏览 */ }
+  bindRegionButtons()
+  await detectRegion()
   await loadVideos()
   route()
-  renderCollab('redlights')
-  renderManaged('stage', '#stage-managed')
-  renderShow('fanmade', '#fan-root')
-  renderShow('shorts', '#shorts-root')
+  rerenderAll()
 })()
 </script>
 </body>
