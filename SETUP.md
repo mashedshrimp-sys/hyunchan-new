@@ -126,23 +126,63 @@ git push -u origin main
 4. 环境变量：无需（配置已写死在 `config.js`；anon key 本身可公开）
 5. Save and Deploy，等待约 1 分钟
 
-部署完成后 Cloudflare 会给出网址，如 `https://hyunchan-fansite-xxx.pages.dev`。
+部署完成后 Cloudflare 会给出网址。**本项目实际网址**：
 
-### 5.3 回填 Supabase 的 Site URL
+```
+https://hyunchan-new.mashedshrimp.workers.dev
+```
 
-把第二步里 Supabase 的 **Site URL** 和 **Redirect URLs** 改成这个 Pages 域名，否则后台登录的邮件链接会跳错地方。
+> 说明：Cloudflare 给的是 `workers.dev` 域名而非 `pages.dev`，这是新版 Cloudflare 的正常行为，功能完全一样，不影响使用。
+
+### 5.3 回填 Supabase 的 Site URL（重要，后台登录的前提）
+
+在 Supabase 左侧 **Authentication → URL Configuration**：
+
+- **Site URL** 填：`https://hyunchan-new.mashedshrimp.workers.dev`
+- **Redirect URLs** 加一条：`https://hyunchan-new.mashedshrimp.workers.dev/admin.html`
+
+⚠️ 这一步**必须做**，否则后台登录邮件里的链接会跳错地方，导致登录失败。
 
 ---
 
 ## 日常更新方法
 
-| 想改什么 | 怎么做 |
+网站网址：`https://hyunchan-new.mashedshrimp.workers.dev`
+
+### 最常用：改内容（不用碰代码，不用 git）
+
+打开后台：
+
+```
+https://hyunchan-new.mashedshrimp.workers.dev/admin.html
+```
+
+用**邮箱验证码**登录后，即可在网页上修改：
+
+| 能改什么 | 位置 |
 |---|---|
-| 文案、头像、合照、行程、视频 | 打开 `你的域名/admin.html`，邮箱验证码登录后在后台改，即时生效 |
-| 后台登录 | 用首次登录的那个邮箱；验证码发到邮箱 |
-| 补 B 站视频封面 | 本地跑 `python tools/sync_bili_covers.py report videos.json`，按提示操作 |
-| 改页面样式/结构 | 改本地文件 → `git add . && git commit && git push` → Cloudflare 自动重新部署 |
-| 重置全部数据 | 重跑 `data/seed.sql`（会清空后台新增内容，谨慎） |
+| 首页文案、人物简介、头像/SKZOO 图 | 后台对应管理区 |
+| 合照（上传、标签、删除） | 照片管理 |
+| 行程 / 时间线节点 | 行程管理 |
+| 视频（合作曲、舞台、综艺、二创、短视频） | 视频管理 |
+
+- 改完**立即生效**，刷新前台即可看到，无需重新部署
+- **首次登录的邮箱自动成为管理员**，请牢记这个邮箱；其他人登录会被拒绝
+- 后台登录依赖 5.3 步的 URL 配置，若邮件链接跳错地方，先检查那一步
+
+### 较少用：改页面样式 / 结构（需要重新部署）
+
+这种改动要改代码文件，流程是：本地改文件 → 提交 → 推送到 GitHub → Cloudflare 自动重新部署。
+
+⚠️ 你的电脑没装 git，在自己终端敲 `git` 会报错。这类改动**直接告诉我改什么**，我来帮你改文件、提交并推送，你不用操作命令行。
+
+### 特殊情况
+
+| 想做什么 | 怎么做 |
+|---|---|
+| 补 B 站视频封面 | 告诉我，我本地跑 `python tools/sync_bili_covers.py`，自动抓取真实封面 |
+| 重置全部数据（清空后台改动） | 我帮你重跑 `data/seed.sql`，谨慎使用 |
+| 数据来源检查 / 连接排查 | 我本地跑 `python tools/_check_config.py` |
 
 **后台无法登录？** 检查：① `config.js` 是否已填 Supabase 配置；② Supabase 的 Site URL 是否匹配当前域名；③ 邮箱额度是否用尽。未配置 Supabase 时，前台会自动显示本地快照数据，但后台不可用——这是预期行为。
 
