@@ -258,6 +258,11 @@ function fallbackFor(v) {
     ? `<div class="overseas-tip">该视频在海外受 B 站地区限制，内嵌播放器可能无法播放。<br>请点击右侧链接前往 B 站网页版观看（登录后可播性更好）：<br><a class="yt-link" href="${esc(bili)}" target="_blank" rel="noopener">在哔哩哔哩观看 ↗</a></div>`
     : ''
 }
+// referrer 策略：YouTube 播放器必须收到 Referer，否则报 Error 153（Video player configuration error）。
+// B 站封面图仍需 no-referrer 规避防盗链。iframe 上的属性会覆盖页面 <meta> 的全局设置，两者互不冲突。
+function iframeReferrer(url) {
+  return (url && /youtube(\.com|-nocookie\.com)/i.test(url)) ? 'strict-origin-when-cross-origin' : 'no-referrer'
+}
 
 /* ================= 层级切换 ================= */
 const $panelOfficial = $('#panel-official'), $panelFan = $('#panel-fan')
@@ -322,13 +327,13 @@ function renderCollab(key) {
   root.innerHTML = `
   <div class="collab-layout">
     <div class="collab-video">
-      ${url ? `<iframe src="${esc(url)}" title="${esc(v.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>`
+      ${url ? `<iframe src="${esc(url)}" title="${esc(v.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="${iframeReferrer(url)}"></iframe>`
             : `<div class="empty-hint" style="padding:60px 20px">该视频暂未收录播放源，管理员可在后台补充 BV 号</div>`}
       ${tip}
       ${v.extra_id ? `
       <div class="second-video">
         <div class="sv-title">▶ ${esc(v.extra_title || '附加视频')}</div>
-        <iframe src="https://www.youtube-nocookie.com/embed/${esc(v.extra_id)}" title="${esc(v.extra_title || '')}" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>
+        <iframe src="https://www.youtube-nocookie.com/embed/${esc(v.extra_id)}" title="${esc(v.extra_title || '')}" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </div>` : ''}
     </div>
     <div class="collab-desc">
@@ -520,7 +525,7 @@ function renderManaged(tab, boxSel) {
 function openVmodal(title, url, v) {
   if (!url) return
   $('#vmodal-title').innerHTML = title
-  $('#vmodal-player').innerHTML = `<iframe src="${esc(url)}" allowfullscreen allow="autoplay; fullscreen" scrolling="no" frameborder="0" referrerpolicy="no-referrer"></iframe>`
+  $('#vmodal-player').innerHTML = `<iframe src="${esc(url)}" allowfullscreen allow="autoplay; fullscreen" scrolling="no" frameborder="0" referrerpolicy="${iframeReferrer(url)}"></iframe>`
   const fb = $('#vmodal-fallback')
   const tip = v ? fallbackFor(v) : ''
   fb.innerHTML = tip
